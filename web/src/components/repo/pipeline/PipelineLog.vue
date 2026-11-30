@@ -71,6 +71,41 @@
         </div>
       </div>
 
+      <div v-if="hasLogs" class="bg-wp-code-100 flex flex-wrap items-center gap-2 px-4 py-2">
+        <input
+          v-model="searchQuery"
+          type="search"
+          class="border-wp-background-400 text-wp-code-text-100 min-w-40 flex-1 rounded border bg-transparent px-2 py-1 text-xs"
+          :placeholder="$t('repo.pipeline.log_search')"
+          :aria-label="$t('repo.pipeline.log_search')"
+          :aria-invalid="searchResult.invalid"
+        />
+        <button
+          type="button"
+          class="rounded px-2 py-1 text-xs"
+          :class="searchRegex ? 'bg-violet-600 text-white' : 'text-wp-code-text-100'"
+          :aria-pressed="searchRegex"
+          @click="searchRegex = !searchRegex"
+        >
+          {{ $t('repo.pipeline.log_search_regex') }}
+        </button>
+        <button type="button" class="text-wp-code-text-100 rounded px-2 py-1 text-xs" @click="showMatch(-1)">
+          {{ $t('repo.pipeline.log_search_prev') }}
+        </button>
+        <button type="button" class="text-wp-code-text-100 rounded px-2 py-1 text-xs" @click="showMatch(1)">
+          {{ $t('repo.pipeline.log_search_next') }}
+        </button>
+        <span v-if="searchResult.invalid" class="text-xs text-red-300">{{
+          $t('repo.pipeline.log_search_invalid')
+        }}</span>
+        <span v-else-if="searchQuery.trim()" class="text-wp-code-text-alt-100 text-xs">{{
+          $t('repo.pipeline.log_search_count', {
+            current: searchResult.numbers.length === 0 ? 0 : searchCursor + 1,
+            total: searchResult.numbers.length,
+          })
+        }}</span>
+      </div>
+
       <div
         v-show="hasLogs && loadedLogs && (log?.length || 0) > 0"
         ref="consoleElement"
@@ -80,7 +115,12 @@
           <div
             v-if="group.isActualCommand && group.command"
             class="sticky -top-4 z-10 col-span-3 my-0.5 grid cursor-pointer grid-cols-subgrid items-center rounded-sm py-1 font-mono shadow-xs"
-            :class="[isSelected(group.command) ? 'bg-blue-900 dark:bg-blue-800' : 'bg-wp-code-100']"
+            :class="[
+              isSelected(group.command) ? 'bg-blue-900 dark:bg-blue-800' : 'bg-wp-code-100',
+              matchClass(group.command.number) === 'current' ? 'ring-2 ring-amber-400 ring-inset' : '',
+              matchClass(group.command.number) === 'hit' ? 'bg-amber-500/20' : '',
+            ]"
+            :data-log-match="matchClass(group.command.number)"
             @click="toggleGroup(group.id)"
           >
             <a
@@ -123,8 +163,11 @@
                   'bg-red-600/40 dark:bg-red-500/40': line.type === 'error',
                   'bg-yellow-600/40 dark:bg-yellow-500/40': line.type === 'warning',
                   'bg-blue-600/30 dark:bg-blue-500/40': isSelected(line),
+                  'bg-amber-500/25': matchClass(line.number) === 'hit',
+                  'ring-2 ring-amber-400 ring-inset': matchClass(line.number) === 'current',
                   underline: isSelected(line),
                 }"
+                :data-log-match="matchClass(line.number)"
                 :style="{ minWidth: lineNumberMinWidth }"
               >
                 {{ line.number }}
@@ -195,6 +238,7 @@ import { requiredInject } from '~/compositions/useInjectProvide';
 import useNotifications from '~/compositions/useNotifications';
 import useUserConfig from '~/compositions/useUserConfig';
 import type { Pipeline, PipelineStep, PipelineWorkflow } from '~/lib/api/types';
+import { dedupeLogLines, findLogMatches } from '~/lib/logSearch';
 import { debounce } from '~/lib/utils';
 
 interface LogLine {
@@ -262,6 +306,10 @@ const maxLineCount = config.maxPipelineLogLineCount; // TODO(2653): implement la
 const hasPushPermission = computed(() => repoPermissions?.value?.push);
 
 const collapsedCommands = ref(new Set<number>());
+const searchQuery = ref('');
+const searchRegex = ref(false);
+const searchCursor = ref(0);
+const searchResult = computed(() => findLogMatches(log.value ?? [], searchQuery.value, searchRegex.value));
 
 const commandMarker = '▶  ';
 
@@ -413,7 +461,7 @@ const flushLogs = debounce((scroll: boolean) => {
     { lastTime: -1, lines: [] as LogLine[] },
   ).lines;
 
-  log.value = buffer;
+  log.value = dedupeLogLines(buffer);
 
   if (route.hash.length > 0) {
     nextTick(() => document.getElementById(route.hash.substring(1))?.scrollIntoView());
@@ -528,6 +576,47 @@ const expandLogGroupWithPageHash = (hash: string) => {
     }
   }
 };
+
+function matchClass(number: number): 'current' | 'hit' | undefined {
+  if (searchResult.value.invalid || searchQuery.value.trim() === '') {
+    return undefined;
+  }
+  if (number === searchResult.value.numbers[searchCursor.value]) {
+    return 'current';
+  }
+  if (searchResult.value.numbers.includes(number)) {
+    return 'hit';
+  }
+  return undefined;
+}
+
+function focusMatch(index: number) {
+  const number = searchResult.value.numbers[index];
+  if (number === undefined) {
+    return;
+  }
+  expandLogGroupWithPageHash(`#L${number}`);
+  nextTick(() => {
+    const element = document.getElementById(`L${number}`);
+    if (element && typeof element.scrollIntoView === 'function') {
+      element.scrollIntoView({ block: 'center' });
+    }
+  });
+}
+
+function showMatch(delta: number) {
+  const total = searchResult.value.numbers.length;
+  if (total === 0) {
+    return;
+  }
+  searchCursor.value = (searchCursor.value + delta + total) % total;
+  focusMatch(searchCursor.value);
+}
+
+watch([searchQuery, searchRegex], () => {
+  searchCursor.value = 0;
+  focusMatch(0);
+});
 
 // When a user opens a step that has already finished running, collapse all log
 // groups by default so they see only the command outline. This is opt-out via

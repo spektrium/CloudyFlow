@@ -8,7 +8,9 @@
 |---|---|---|
 | Сборка и модель upstream (pipeline / workflow / step, DAG `depends_on`, очередь в памяти, SQLite/MySQL/Postgres, gRPC агент, SSE логов) | Уже было в базе | `server/model`, `server/queue`, `pipeline/frontend/yaml` |
 | Оболочка CloudyFlow: боковая панель, обзор, список пайплайнов | Implemented | `web/src/components/layout/shell/WorkspaceShell.vue`, `web/src/views/Overview.vue` |
-| Граф пайплайна по реальным step и `depends_on` | Tested | `web/src/lib/pipelineGraph.ts`, `PipelineGraph.vue`. Тесты раскладки и клика по job прошли |
+| Граф пайплайна по реальным step и `depends_on`, рёбра между карточками, шкала по `started`/`finished` | Tested | `web/src/lib/pipelineGraph.ts`, `PipelineGraph.vue` |
+| Поиск по журналу и повтор строки SSE без дубля | Tested | `web/src/lib/logSearch.ts`, `PipelineLog.vue` |
+| Нарезка workflow на сегменты до manual-границы | Tested | `pipeline/frontend/yaml/segments`. Парсер YAML и очередь не менялись |
 | Таблица jobs с фильтром и поиском по уже загруженным step | Implemented | `PipelineJobsTable.vue` |
 | Просмотр логов выбранного step | Уже было, встроено в новую страницу | `PipelineLog.vue` |
 | Restart, cancel, approve/decline protected pipeline | Уже было | `PipelineWrapper.vue`, `Pipeline.vue` |

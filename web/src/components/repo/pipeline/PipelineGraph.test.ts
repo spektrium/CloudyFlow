@@ -25,6 +25,8 @@ const i18n = createI18n({
           zoom_out: 'Zoom out',
           zoom_reset: 'Reset',
           zoom_level: '{percent}%',
+          timeline: 'Timeline',
+          timeline_no_bar: 'No recorded duration',
           workflow_pending: 'Pending workflow',
           status: {
             blocked: 'blocked',
@@ -126,5 +128,33 @@ describe('pipeline graph', () => {
     expect(plan).toBeDefined();
     await plan!.trigger('click');
     expect(wrapper.emitted('select')?.[0]).toEqual([2]);
+  });
+
+  it('highlights the edges that touch the selected step', () => {
+    const wrapper = shallowMount(PipelineGraph, {
+      props: { pipeline: pipeline(), selectedStepId: 2 },
+      global: { plugins: [i18n] },
+    });
+
+    const active = wrapper.findAll('[data-edge-active="true"]');
+    expect(active.length).toBeGreaterThan(0);
+    expect(wrapper.find('[data-edge-active="false"]').exists()).toBe(false);
+  });
+
+  it('shows a timeline bar only for a step with recorded times', async () => {
+    const value = pipeline();
+    value.workflows![0].children![1].started = 100;
+    value.workflows![0].children![1].finished = 140;
+    const wrapper = shallowMount(PipelineGraph, {
+      props: { pipeline: value, selectedStepId: null },
+      global: { plugins: [i18n] },
+    });
+
+    const timelineButton = wrapper.findAll('button').find((button) => button.text() === 'Timeline');
+    await timelineButton!.trigger('click');
+
+    expect(wrapper.findAll('[data-timeline-bar]')).toHaveLength(1);
+    expect(wrapper.text()).toContain('No recorded duration');
+    wrapper.unmount();
   });
 });

@@ -6,6 +6,10 @@ export const CARD_H = 72;
 export const GAP_X = 72;
 export const GAP_Y = 16;
 export const PAD = 24;
+/** Room for the stage title above the first card in a column. */
+export const STAGE_HEAD = 28;
+/** Padding of the stage frame around its cards. */
+export const FRAME = 8;
 
 export interface GraphNode {
   id: string;
@@ -40,6 +44,31 @@ export interface StageGroup {
   nodes: GraphNode[];
 }
 
+export interface StageFrame {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface TimelineItem {
+  id: string;
+  name: string;
+  status: PipelineStatus;
+  stepPid: number | null;
+  /** Seconds from the axis start. Absent when this step has no recorded interval. */
+  offset?: number;
+  /** Seconds. Zero is a recorded instant, not a guessed duration. Absent when there is no interval. */
+  duration?: number;
+}
+
+export interface TimelineLayout {
+  items: TimelineItem[];
+  /** Unix seconds. Zero when no step has an interval. */
+  start: number;
+  end: number;
+}
+
 /** Group an already laid-out graph into the columns shown as stage cards. */
 export function stageGroups(layout: PipelineGraphLayout): StageGroup[] {
   const grouped = new Map<number, GraphNode[]>();
@@ -62,6 +91,118 @@ export function stageGroups(layout: PipelineGraphLayout): StageGroup[] {
         nodes: ordered,
       };
     });
+}
+
+/** Rectangle behind one column, including its title. */
+export function stageFrame(stage: StageGroup): StageFrame {
+  const left = Math.min(...stage.nodes.map((node) => node.x));
+  const top = Math.min(...stage.nodes.map((node) => node.y)) - STAGE_HEAD;
+  const bottom = Math.max(...stage.nodes.map((node) => node.y + CARD_H));
+  return {
+    x: left - FRAME,
+    y: top - FRAME,
+    width: CARD_W + FRAME * 2,
+    height: bottom - top + STAGE_HEAD + FRAME * 2,
+  };
+}
+
+/** An edge is part of the selection when it touches the selected card. */
+export function edgeTouches(edge: GraphEdge, nodeId: string | undefined): boolean {
+  if (nodeId === undefined || nodeId === '') {
+    return false;
+  }
+  return edge.from === nodeId || edge.to === nodeId;
+}
+
+const OPEN_STATUSES = new Set<PipelineStatus>(['running', 'started']);
+
+/**
+ * Place steps on a time axis.
+ *
+ * A bar exists only when `started` is set and `finished` is set and not earlier,
+ * or when the step is still running and `now` closes the open interval.
+ * Missing times stay missing.
+ */
+export function layoutTimeline(pipeline: { workflows?: PipelineWorkflow[] }, now: number): TimelineLayout {
+  const rows: Array<TimelineItem & { started?: number; finished?: number }> = [];
+  for (const workflow of pipeline.workflows ?? []) {
+    const steps = workflow.children ?? [];
+    if (steps.length === 0) {
+      rows.push({
+        id: `${workflow.pid}:workflow`,
+        name: workflow.name,
+        status: workflow.state,
+        stepPid: null,
+        started: workflow.started,
+        finished: workflow.finished,
+      });
+      continue;
+    }
+    for (const step of steps) {
+      rows.push({
+        id: `${workflow.pid}:${step.pid}`,
+        name: step.name,
+        status: step.state,
+        stepPid: step.pid,
+        started: step.started,
+        finished: step.finished,
+      });
+    }
+  }
+
+  const intervals = rows.map((row) => intervalOf(row, now));
+  let start = Number.POSITIVE_INFINITY;
+  let end = 0;
+  for (const interval of intervals) {
+    if (!interval) {
+      continue;
+    }
+    start = Math.min(start, interval.started);
+    end = Math.max(end, interval.finished);
+  }
+  if (!Number.isFinite(start)) {
+    start = 0;
+    end = 0;
+  }
+
+  return {
+    start,
+    end,
+    items: rows.map((row, index) => {
+      const interval = intervals[index];
+      const item: TimelineItem = {
+        id: row.id,
+        name: row.name,
+        status: row.status,
+        stepPid: row.stepPid,
+      };
+      if (interval) {
+        item.offset = interval.started - start;
+        item.duration = interval.finished - interval.started;
+      }
+      return item;
+    }),
+  };
+}
+
+function intervalOf(
+  row: { status: PipelineStatus; started?: number; finished?: number },
+  now: number,
+): { started: number; finished: number } | null {
+  if (row.started === undefined || row.started <= 0) {
+    return null;
+  }
+  let finished: number | undefined;
+  if (row.finished !== undefined && row.finished > 0) {
+    finished = row.finished;
+  }
+  if (finished === undefined && OPEN_STATUSES.has(row.status)) {
+    finished = Math.max(now, row.started);
+  }
+  if (finished === undefined || finished < row.started) {
+    return null;
+  }
+  return { started: row.started, finished };
 }
 
 interface Item {
@@ -108,14 +249,14 @@ export function layoutPipeline(pipeline: { workflows?: PipelineWorkflow[] }): Pi
       .filter((edge) => edge.path !== ''),
   );
 
-  const columns = Math.max(...nodes.map((node) => node.column)) + 1;
-  const rows = Math.max(...nodes.map((node) => node.row)) + 1;
+  const right = Math.max(...nodes.map((node) => node.x + CARD_W));
+  const bottom = Math.max(...nodes.map((node) => node.y + CARD_H));
 
   return {
     nodes,
     edges,
-    width: PAD * 2 + columns * CARD_W + Math.max(0, columns - 1) * GAP_X,
-    height: PAD * 2 + rows * CARD_H + Math.max(0, rows - 1) * GAP_Y,
+    width: right + PAD,
+    height: bottom + PAD,
   };
 }
 
@@ -284,7 +425,7 @@ function placeNodes(items: Item[], layers: Map<string, number>): GraphNode[] {
         column,
         row,
         x: PAD + column * (CARD_W + GAP_X),
-        y: PAD + row * (CARD_H + GAP_Y),
+        y: PAD + STAGE_HEAD + row * (CARD_H + GAP_Y),
       });
     });
   }

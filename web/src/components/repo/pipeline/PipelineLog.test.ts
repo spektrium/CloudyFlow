@@ -387,4 +387,25 @@ describe('pipelineLog', () => {
       expect(closeStream).toHaveBeenCalledOnce();
     });
   });
+
+  it('keeps a repeated stream line as one row', async () => {
+    const wrapper = await loadLog([], true);
+    const line = apiLogs(['hello'])[0];
+    streamLine?.(line);
+    streamLine?.(line);
+    await flushLogs();
+
+    expect(wrapper.findAll('a[href^="#L"]')).toHaveLength(1);
+    wrapper.unmount();
+  });
+
+  it('marks the matching log line without writing the query into the line', async () => {
+    const wrapper = await loadLog(['alpha', 'beta <script>', 'gamma']);
+
+    await wrapper.get('input[type="search"]').setValue('beta');
+
+    expect(wrapper.findAll('[data-log-match="current"]')).toHaveLength(1);
+    expect(wrapper.get('[data-log-match="current"]').text()).toContain('2');
+    expect(wrapper.html()).not.toContain('<script>');
+  });
 });

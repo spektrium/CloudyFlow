@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { PipelineStatus, PipelineStep, PipelineWorkflow } from '~/lib/api/types';
 
-import { layoutPipeline, stageGroups } from './pipelineGraph';
+import { edgeTouches, layoutPipeline, layoutTimeline, stageFrame, stageGroups } from './pipelineGraph';
 
 function step(pid: number, name: string, dependsOn?: string[], state: PipelineStatus = 'success'): PipelineStep {
   return {
@@ -113,6 +113,72 @@ describe('layoutPipeline', () => {
 
   it('returns an empty layout when the pipeline has no workflows', () => {
     expect(layoutPipeline({ workflows: [] })).toEqual({ nodes: [], edges: [], width: 0, height: 0 });
+  });
+
+  it('draws a curve from the source card to a card two columns away', () => {
+    const layout = layoutPipeline({
+      workflows: [workflow(1, 'ci', [step(1, 'a', []), step(2, 'b', ['a']), step(3, 'c', ['a'])])],
+    });
+
+    const from = layout.nodes.find((node) => node.name === 'a');
+    const to = layout.nodes.find((node) => node.name === 'c');
+    const edge = layout.edges.find((item) => item.from === '1:1' && item.to === '1:3');
+    expect(from).toBeDefined();
+    expect(to).toBeDefined();
+    expect(to!.column).toBe(from!.column + 1);
+    expect(edge?.path).toContain(`M ${from!.x + 220}`);
+    expect(edge?.path).toContain(`${to!.x} `);
+  });
+
+  it('keeps an edge that skips an intermediate column', () => {
+    const layout = layoutPipeline({
+      workflows: [workflow(1, 'ci', [step(1, 'a', []), step(2, 'b', ['a']), step(3, 'c', ['a', 'b'])])],
+    });
+
+    const source = layout.nodes.find((node) => node.name === 'a');
+    const target = layout.nodes.find((node) => node.name === 'c');
+    expect(target!.column).toBeGreaterThan((source?.column ?? 0) + 1);
+    expect(layout.edges.map((edge) => [edge.from, edge.to])).toContainEqual(['1:1', '1:3']);
+    expect(edgeTouches(layout.edges[0], '1:3')).toBe(layout.edges[0].to === '1:3' || layout.edges[0].from === '1:3');
+  });
+
+  it('frames a column around its cards and title', () => {
+    const layout = layoutPipeline({
+      workflows: [workflow(1, 'ci', [step(1, 'lint'), step(2, 'test')])],
+    });
+    const frame = stageFrame(stageGroups(layout)[0]);
+    const card = layout.nodes[0];
+    expect(frame.x).toBeLessThan(card.x);
+    expect(frame.y).toBeLessThan(card.y);
+    expect(frame.x + frame.width).toBeGreaterThan(card.x + 220);
+  });
+
+  it('omits a timeline bar when a step has no recorded times', () => {
+    const timeline = layoutTimeline(
+      { workflows: [workflow(1, 'ci', [step(1, 'lint'), { ...step(2, 'test'), started: 100, finished: 130 }])] },
+      200,
+    );
+
+    expect(timeline.items.map((item) => item.duration)).toEqual([undefined, 30]);
+    expect(timeline.start).toBe(100);
+    expect(timeline.end).toBe(130);
+  });
+
+  it('closes a running step at the supplied clock and ignores a finished time that precedes the start', () => {
+    const timeline = layoutTimeline(
+      {
+        workflows: [
+          workflow(1, 'ci', [
+            { ...step(1, 'build', [], 'running'), started: 50 },
+            { ...step(2, 'bad'), started: 80, finished: 10 },
+          ]),
+        ],
+      },
+      80,
+    );
+
+    expect(timeline.items[0]).toMatchObject({ offset: 0, duration: 30 });
+    expect(timeline.items[1].duration).toBeUndefined();
   });
 
   it('labels each column with the workflow that owns it', () => {
