@@ -37,11 +37,11 @@ const (
 // A manual step that still reaches this function is rejected.
 func refuseUnexecutedManual(conf *yaml_types.Workflow) error {
 	if conf.Manual.Enabled {
-		return errors.New("manual workflow is not executed yet and would run immediately")
+		return errors.New("approval workflow is not executed yet and would run immediately")
 	}
 	for _, container := range conf.Steps.ContainerList {
 		if container.Manual.Enabled {
-			return fmt.Errorf("manual step %q is not executed yet and would run immediately", container.Name)
+			return fmt.Errorf("approval step %q is not executed yet and would run immediately", container.Name)
 		}
 	}
 	return nil

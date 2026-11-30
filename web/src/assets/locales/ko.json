@@ -571,7 +571,6 @@
     "default": "기본값",
     "info": "정보",
     "running_version": "현재 Woodpecker {0} 버전을 실행 중입니다",
-    "update_woodpecker": "Woodpecker 인스턴스를 {0} 버전으로 업데이트하세요",
     "global_level_secret": "전역 시크릿",
     "org_level_secret": "조직 시크릿",
     "global_level_registry": "전역 레지스트리",

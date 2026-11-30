@@ -70,10 +70,10 @@ func TestFetchFromConfigService(t *testing.T) {
 			name:       "Default config - Additional sub-folders",
 			repoConfig: "",
 			files: []file{{
-				name: ".woodpecker/test.yml",
+				name: ".cloudyflow/test.yml",
 				data: dummyData,
 			}, {
-				name: ".woodpecker/sub-folder/config.yml",
+				name: ".cloudyflow/sub-folder/config.yml",
 				data: dummyData,
 			}},
 			expectedFileNames: []string{"override1", "override2", "override3"},
@@ -83,13 +83,13 @@ func TestFetchFromConfigService(t *testing.T) {
 			name:       "Fetch empty",
 			repoConfig: " ",
 			files: []file{{
-				name: ".woodpecker/.keep",
+				name: ".cloudyflow/.keep",
 				data: dummyData,
 			}, {
-				name: ".woodpecker.yml",
+				name: "cloudyflow.yml",
 				data: nil,
 			}, {
-				name: ".woodpecker.yaml",
+				name: "cloudyflow.yaml",
 				data: dummyData,
 			}},
 			expectedFileNames: []string{},
@@ -99,13 +99,13 @@ func TestFetchFromConfigService(t *testing.T) {
 			name:       "Use old config",
 			repoConfig: ".my-ci-folder/",
 			files: []file{{
-				name: ".woodpecker/test.yml",
+				name: ".cloudyflow/test.yml",
 				data: dummyData,
 			}, {
-				name: ".woodpecker.yml",
+				name: "cloudyflow.yml",
 				data: dummyData,
 			}, {
-				name: ".woodpecker.yaml",
+				name: "cloudyflow.yaml",
 				data: dummyData,
 			}, {
 				name: ".my-ci-folder/test.yml",
@@ -258,7 +258,7 @@ func (f fetchFunc) Fetch(_ context.Context, _ forge.Forge, _ *model.User, _ *mod
 func TestCombinedErrorHandling(t *testing.T) {
 	central := []*forge_types.FileMeta{{Name: "central", Data: []byte("steps: []")}}
 	notFound := fetchFunc(func([]*forge_types.FileMeta) ([]*forge_types.FileMeta, error) {
-		return nil, &forge_types.ErrConfigNotFound{Configs: []string{".woodpecker.yaml"}}
+		return nil, &forge_types.ErrConfigNotFound{Configs: []string{"cloudyflow.yaml"}}
 	})
 	keep := fetchFunc(func(old []*forge_types.FileMeta) ([]*forge_types.FileMeta, error) { return old, nil })
 	fetch := func(services ...config.Service) ([]*forge_types.FileMeta, error) {

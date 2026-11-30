@@ -35,15 +35,14 @@ steps:
   tofu plan:
     image: tofu
     commands: [plan]
-    depends_on: [tofu validate, ansible lint]
+    needs: [tofu validate, ansible lint]
   approve:
-    manual:
-      approval: true
-    depends_on: [tofu plan]
+    approval: Confirm the plan
+    needs: [tofu plan]
   tofu apply:
     image: tofu
     commands: [apply]
-    depends_on: [approve]
+    needs: [approve]
 `)
 	require.NoError(t, err)
 

@@ -47,8 +47,8 @@ steps:
   approve:
     image: alpine
     commands: [echo ok]
-    manual: true
-    depends_on: [build]
+    approval: true
+    needs: [build]
 `)
 	require.Error(t, err)
 	assert.ErrorContains(t, err, "not executed yet")
@@ -60,8 +60,7 @@ when:
   event: push
 steps:
   approve:
-    manual:
-      approval: true
+    approval:
       timeout: 24h
     inputs:
       environment:
@@ -83,7 +82,7 @@ steps:
   approve:
     image: alpine
     commands: [echo ok]
-    manual:
+    approval:
       timeout: tomorrow
     inputs:
       token:

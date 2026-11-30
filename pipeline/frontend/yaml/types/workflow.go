@@ -27,11 +27,11 @@ type (
 		Steps       ContainerList        `yaml:"steps,omitempty"`
 		Services    ContainerList        `yaml:"services,omitempty"`
 		Labels      map[string]string    `yaml:"labels,omitempty"`
-		DependsOn   constraint.DependsOn `yaml:"depends_on,omitempty"`
+		DependsOn   constraint.DependsOn `yaml:"needs,omitempty"`
 		Concurrency Concurrency          `yaml:"concurrency,omitempty"`
 		SkipClone   bool                 `yaml:"skip_clone,omitempty"`
-		// Manual waits for play before any step of this file. Parsing it does not make the scheduler wait.
-		Manual Manual `yaml:"manual,omitempty"`
+		// Manual waits for play before any step of this file. The file key is approval.
+		Manual Manual `yaml:"approval,omitempty"`
 		// Deprecated: use when.status. TODO remove in next major.
 		RunsOn []string `yaml:"runs_on,omitempty"`
 	}
@@ -42,3 +42,20 @@ type (
 		Path string
 	}
 )
+
+// NormalizeApproval marks a wait that does not start a container.
+// A workflow-level approval is always a gate. A step approval is a gate when
+// the step has no image and no commands.
+func (w *Workflow) NormalizeApproval() {
+	if w == nil {
+		return
+	}
+	if w.Manual.Enabled {
+		w.Manual.Approval = true
+	}
+	for _, step := range w.Steps.ContainerList {
+		if step.Manual.Enabled && step.Image == "" && len(step.Commands) == 0 && len(step.Entrypoint) == 0 {
+			step.Manual.Approval = true
+		}
+	}
+}

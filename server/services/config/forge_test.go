@@ -50,75 +50,75 @@ func TestFetch(t *testing.T) {
 		wantErr           bool
 	}{
 		{
-			name:       "Default config - .woodpecker/",
+			name:       "Default config - .cloudyflow/",
 			repoConfig: "",
 			files: []file{{
-				name: ".woodpecker/text.txt",
+				name: ".cloudyflow/text.txt",
 				data: dummyData,
 			}, {
-				name: ".woodpecker/release.yml",
+				name: ".cloudyflow/release.yml",
 				data: dummyData,
 			}, {
-				name: ".woodpecker/image.png",
+				name: ".cloudyflow/image.png",
 				data: dummyData,
 			}},
 			expectedFileNames: []string{
-				".woodpecker/release.yml",
+				".cloudyflow/release.yml",
 			},
 			wantErr: false,
 		},
 		{
-			name:       "Default config with .yaml - .woodpecker/",
+			name:       "Default config with .yaml - .cloudyflow/",
 			repoConfig: "",
 			files: []file{{
-				name: ".woodpecker/text.txt",
+				name: ".cloudyflow/text.txt",
 				data: dummyData,
 			}, {
-				name: ".woodpecker/release.yaml",
+				name: ".cloudyflow/release.yaml",
 				data: dummyData,
 			}, {
-				name: ".woodpecker/image.png",
+				name: ".cloudyflow/image.png",
 				data: dummyData,
 			}},
 			expectedFileNames: []string{
-				".woodpecker/release.yaml",
+				".cloudyflow/release.yaml",
 			},
 			wantErr: false,
 		},
 		{
-			name:       "Default config with .yaml, .yml mix - .woodpecker/",
+			name:       "Default config with .yaml, .yml mix - .cloudyflow/",
 			repoConfig: "",
 			files: []file{{
-				name: ".woodpecker/text.txt",
+				name: ".cloudyflow/text.txt",
 				data: dummyData,
 			}, {
-				name: ".woodpecker/release.yaml",
+				name: ".cloudyflow/release.yaml",
 				data: dummyData,
 			}, {
-				name: ".woodpecker/other.yml",
+				name: ".cloudyflow/other.yml",
 				data: dummyData,
 			}, {
-				name: ".woodpecker/image.png",
+				name: ".cloudyflow/image.png",
 				data: dummyData,
 			}},
 			expectedFileNames: []string{
-				".woodpecker/release.yaml",
-				".woodpecker/other.yml",
+				".cloudyflow/release.yaml",
+				".cloudyflow/other.yml",
 			},
 			wantErr: false,
 		},
 		{
-			name:       "Default config check .woodpecker.yaml before .woodpecker.yml",
+			name:       "Default config check cloudyflow.yaml before cloudyflow.yml",
 			repoConfig: "",
 			files: []file{{
-				name: ".woodpecker.yaml",
+				name: "cloudyflow.yaml",
 				data: dummyData,
 			}, {
-				name: ".woodpecker.yml",
+				name: "cloudyflow.yml",
 				data: dummyData,
 			}},
 			expectedFileNames: []string{
-				".woodpecker.yaml",
+				"cloudyflow.yaml",
 			},
 			wantErr: false,
 		},
@@ -126,11 +126,11 @@ func TestFetch(t *testing.T) {
 			name:       "Override via API with custom config",
 			repoConfig: "",
 			files: []file{{
-				name: ".woodpecker.yml",
+				name: "cloudyflow.yml",
 				data: dummyData,
 			}},
 			expectedFileNames: []string{
-				".woodpecker.yml",
+				"cloudyflow.yml",
 			},
 			wantErr: false,
 		},
@@ -138,11 +138,11 @@ func TestFetch(t *testing.T) {
 			name:       "Use old config on 204 response",
 			repoConfig: "",
 			files: []file{{
-				name: ".woodpecker.yaml",
+				name: "cloudyflow.yaml",
 				data: dummyData,
 			}},
 			expectedFileNames: []string{
-				".woodpecker.yaml",
+				"cloudyflow.yaml",
 			},
 			wantErr: false,
 		},
@@ -157,14 +157,14 @@ func TestFetch(t *testing.T) {
 			name:       "Default config - Additional sub-folders",
 			repoConfig: "",
 			files: []file{{
-				name: ".woodpecker/test.yml",
+				name: ".cloudyflow/test.yml",
 				data: dummyData,
 			}, {
-				name: ".woodpecker/sub-folder/config.yml",
+				name: ".cloudyflow/sub-folder/config.yml",
 				data: dummyData,
 			}},
 			expectedFileNames: []string{
-				".woodpecker/test.yml",
+				".cloudyflow/test.yml",
 			},
 			wantErr: false,
 		},
@@ -172,17 +172,17 @@ func TestFetch(t *testing.T) {
 			name:       "Default config - Additional none .yml files",
 			repoConfig: "",
 			files: []file{{
-				name: ".woodpecker/notes.txt",
+				name: ".cloudyflow/notes.txt",
 				data: dummyData,
 			}, {
-				name: ".woodpecker/image.png",
+				name: ".cloudyflow/image.png",
 				data: dummyData,
 			}, {
-				name: ".woodpecker/test.yml",
+				name: ".cloudyflow/test.yml",
 				data: dummyData,
 			}},
 			expectedFileNames: []string{
-				".woodpecker/test.yml",
+				".cloudyflow/test.yml",
 			},
 			wantErr: false,
 		},
@@ -190,17 +190,17 @@ func TestFetch(t *testing.T) {
 			name:       "Default config - Empty Folder",
 			repoConfig: " ",
 			files: []file{{
-				name: ".woodpecker/.keep",
+				name: ".cloudyflow/.keep",
 				data: dummyData,
 			}, {
-				name: ".woodpecker.yml",
+				name: "cloudyflow.yml",
 				data: nil,
 			}, {
-				name: ".woodpecker.yaml",
+				name: "cloudyflow.yaml",
 				data: dummyData,
 			}},
 			expectedFileNames: []string{
-				".woodpecker.yaml",
+				"cloudyflow.yaml",
 			},
 			wantErr: false,
 		},
@@ -208,13 +208,13 @@ func TestFetch(t *testing.T) {
 			name:       "Special config - folder (ignoring default files)",
 			repoConfig: ".my-ci-folder/",
 			files: []file{{
-				name: ".woodpecker/test.yml",
+				name: ".cloudyflow/test.yml",
 				data: dummyData,
 			}, {
-				name: ".woodpecker.yml",
+				name: "cloudyflow.yml",
 				data: dummyData,
 			}, {
-				name: ".woodpecker.yaml",
+				name: "cloudyflow.yaml",
 				data: dummyData,
 			}, {
 				name: ".my-ci-folder/test.yml",
@@ -358,7 +358,7 @@ func TestFetchTimeout(t *testing.T) {
 		{
 			name:       "default config order",
 			repoConfig: "",
-			wantErr:    "forge did not answer within 20ms (tried 2 times) while fetching '.woodpecker/', '.woodpecker.yaml', '.woodpecker.yml'; the forge may be overloaded, try again later. Admins can raise WOODPECKER_FORGE_TIMEOUT",
+			wantErr:    "forge did not answer within 20ms (tried 2 times) while fetching '.cloudyflow/', 'cloudyflow.yaml', 'cloudyflow.yml'; the forge may be overloaded, try again later. Admins can raise WOODPECKER_FORGE_TIMEOUT",
 		},
 		{
 			name:       "user defined config",

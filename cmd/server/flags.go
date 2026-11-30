@@ -444,6 +444,23 @@ var flags = append([]cli.Flag{
 		Name:    "log-store-file-path",
 		Usage:   "directory used for file based log storage or addon executable file path",
 	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("WOODPECKER_STORAGE_PATH"),
+		Name:    "storage-path",
+		Usage:   "local directory for workspace archives; agents that continue a workflow must see the same directory",
+	},
+	&cli.IntFlag{
+		Sources: cli.EnvVars("WOODPECKER_WORKSPACE_MAX_FILES"),
+		Name:    "workspace-max-files",
+		Usage:   "maximum number of files in a workspace archive",
+		Value:   10000,
+	},
+	&cli.IntFlag{
+		Sources: cli.EnvVars("WOODPECKER_WORKSPACE_MAX_BYTES"),
+		Name:    "workspace-max-bytes",
+		Usage:   "maximum uncompressed size of a workspace archive",
+		Value:   512 << 20,
+	},
 	//
 	// backend options for pipeline compiler
 	//

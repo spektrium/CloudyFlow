@@ -23,6 +23,7 @@ import (
 	backend_types "go.woodpecker-ci.org/woodpecker/v3/pipeline/backend/types"
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/builder"
 	"go.woodpecker-ci.org/woodpecker/v3/rpc"
+	"go.woodpecker-ci.org/woodpecker/v3/server"
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
 )
 
@@ -94,16 +95,124 @@ func newWorkflowTask(repo *model.Repo, org *model.Org, activePipeline *model.Pip
 		}
 	}
 
-	var err error
-	task.Data, err = json.Marshal(rpc.Workflow{
+	workflow := rpc.Workflow{
 		ID:      id,
 		Config:  config,
 		Timeout: repo.Timeout,
-	})
+	}
+	if spec := workspaceForTask(activePipeline.ID, item, id); spec != nil {
+		workflow.Workspace = spec
+	}
+	var err error
+	task.Data, err = json.Marshal(workflow)
 	if err != nil {
 		return nil, err
 	}
 	return task, nil
+}
+
+// WorkspaceObjectKey is the server-generated name of one segment archive.
+// The position is the segment's position in its workflow, not a path from YAML.
+func WorkspaceObjectKey(pipelineID, workflowID int64, position int) string {
+	return fmt.Sprintf("workspaces/%d/%d/%d", pipelineID, workflowID, position)
+}
+
+func workspaceForTask(pipelineID int64, item *builder.Item, taskID string) *rpc.Workspace {
+	if item == nil || item.Workflow == nil || len(item.Segments) == 0 {
+		return nil
+	}
+	_, segmentID, _, ok := model.ParseSegmentTask(taskID)
+	if !ok {
+		return nil
+	}
+	index := -1
+	for i := range item.Segments {
+		if item.Segments[i].ID == segmentID {
+			index = i
+			break
+		}
+	}
+	if index < 0 {
+		return nil
+	}
+	current := item.Segments[index]
+	spec := &rpc.Workspace{}
+	if segmentHasSuccessor(item.Segments, current.Position) {
+		spec.PublishKey = WorkspaceObjectKey(pipelineID, item.Workflow.ID, current.Position)
+	}
+	if position, ok := workspaceProducer(item.Segments, current.DependsOn); ok {
+		spec.RestoreKey = WorkspaceObjectKey(pipelineID, item.Workflow.ID, position)
+	}
+	if spec.PublishKey == "" && spec.RestoreKey == "" {
+		return nil
+	}
+	files, size := workspaceLimits()
+	spec.MaxFiles = files
+	spec.MaxBytes = size
+	return spec
+}
+
+func workspaceLimits() (int, int64) {
+	files := server.Config.Pipeline.WorkspaceMaxFiles
+	size := server.Config.Pipeline.WorkspaceMaxBytes
+	if files <= 0 {
+		files = 10000
+	}
+	if size <= 0 {
+		size = 512 << 20
+	}
+	return files, size
+}
+
+func segmentHasSuccessor(segments []builder.Segment, position int) bool {
+	for _, segment := range segments {
+		for _, dep := range segment.DependsOn {
+			if dep == position {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// workspaceProducer walks dependencies until it finds a segment that ran on an agent.
+// A gate that does not start a container does not have an archive of its own.
+func workspaceProducer(segments []builder.Segment, deps []int) (int, bool) {
+	byPosition := make(map[int]builder.Segment, len(segments))
+	for _, segment := range segments {
+		byPosition[segment.Position] = segment
+	}
+	seen := map[int]bool{}
+	var walk func(int) (int, bool)
+	walk = func(position int) (int, bool) {
+		if seen[position] {
+			return 0, false
+		}
+		seen[position] = true
+		segment, ok := byPosition[position]
+		if !ok {
+			return 0, false
+		}
+		if segment.NeedsAgent {
+			return position, true
+		}
+		best, found := -1, false
+		for _, dep := range segment.DependsOn {
+			producer, ok := walk(dep)
+			if ok && producer > best {
+				best, found = producer, true
+			}
+		}
+		return best, found
+	}
+	best, found := -1, false
+	for _, dep := range deps {
+		producer, ok := walk(dep)
+		if ok && producer > best {
+			best, found = producer, true
+		}
+	}
+	return best, found
 }
 
 // configForReadySegments drops steps that belong to a segment which is not queued yet.

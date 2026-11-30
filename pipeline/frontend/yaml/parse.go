@@ -27,11 +27,15 @@ const (
 
 // ParseBytes parses the configuration from bytes b.
 func ParseBytes(b []byte) (*types.Workflow, error) {
+	if err := rejectRetiredKeys(b); err != nil {
+		return nil, err
+	}
 	out := new(types.Workflow)
 	err := Unmarshal(b, out)
 	if err != nil {
 		return nil, err
 	}
+	out.NormalizeApproval()
 	return out, nil
 }
 

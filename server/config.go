@@ -25,6 +25,7 @@ import (
 	"go.woodpecker-ci.org/woodpecker/v3/server/services"
 	"go.woodpecker-ci.org/woodpecker/v3/server/services/log"
 	"go.woodpecker-ci.org/woodpecker/v3/server/services/permissions"
+	"go.woodpecker-ci.org/woodpecker/v3/server/services/storage"
 )
 
 var Config = struct {
@@ -34,6 +35,7 @@ var Config = struct {
 		Membership cache.MembershipService
 		Manager    services.Manager
 		LogStore   log.Service
+		Objects    storage.Store
 	}
 	Server struct {
 		JWTSecret             string
@@ -83,8 +85,10 @@ var Config = struct {
 			HTTP  string
 			HTTPS string
 		}
-		ConfigPaths      []string
-		ConfigExtensions []string
+		ConfigPaths       []string
+		ConfigExtensions  []string
+		WorkspaceMaxFiles int
+		WorkspaceMaxBytes int64
 		// TODO: remove with version 4.x
 		ForceIgnoreServiceFailure bool
 	}

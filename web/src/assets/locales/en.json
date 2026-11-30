@@ -1,6 +1,6 @@
 {
   "cancel": "Cancel",
-  "login_to_woodpecker_with": "Sign in to Woodpecker with",
+  "login_to_woodpecker_with": "Sign in to CloudyFlow with",
   "login": "Sign in",
   "repos": "Repos",
   "repositories": {
@@ -611,8 +611,7 @@
   },
   "default": "default",
   "info": "Info",
-  "running_version": "You are running Woodpecker {0}",
-  "update_woodpecker": "Please update your Woodpecker instance to {0}",
+  "running_version": "You are running CloudyFlow {0}",
   "global_level_secret": "global secret",
   "org_level_secret": "organization secret",
   "global_level_registry": "global registry",

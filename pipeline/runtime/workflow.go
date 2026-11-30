@@ -60,6 +60,9 @@ func (r *Runtime) Run(runnerCtx context.Context) error {
 		r.traceWorkflowSetupError(err)
 		return err
 	}
+	if err := r.useWorkspace(r.workspace.Restore); err != nil {
+		return err
+	}
 
 	for _, stage := range r.spec.Stages {
 		stageChan := r.runStage(runnerCtx, stage.Steps)
@@ -72,6 +75,10 @@ func (r *Runtime) Run(runnerCtx context.Context) error {
 				r.err.Set(err)
 			}
 		}
+	}
+
+	if err := r.publishWorkspace(); err != nil {
+		return err
 	}
 
 	// Now we can shutdown the workflow

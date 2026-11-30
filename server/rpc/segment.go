@@ -21,6 +21,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"go.woodpecker-ci.org/woodpecker/v3/rpc"
+	"go.woodpecker-ci.org/woodpecker/v3/server"
 	"go.woodpecker-ci.org/woodpecker/v3/server/logging"
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
 	"go.woodpecker-ci.org/woodpecker/v3/server/pipeline"
@@ -55,8 +56,17 @@ func (s *RPC) settleOpenSegment(c context.Context, taskID string, workflow *mode
 			outcome = model.SegmentStateFailure
 		}
 	}
-	if state.Error != "" {
+	if pipeline.WorkspaceFailure(state.Error) {
+		outcome = model.SegmentStateError
+	} else if state.Error != "" {
 		outcome = model.SegmentStateFailure
+	}
+	outcome, workspaceErr, err := pipeline.RecordWorkspace(c, server.Config.Services.Objects, rows, segmentID, outcome)
+	if err != nil {
+		return false, err
+	}
+	if outcome == model.SegmentStateError && state.Error == "" {
+		state.Error = workspaceErr
 	}
 
 	result, err := pipeline.FinishSegment(rows, segmentID, outcome)

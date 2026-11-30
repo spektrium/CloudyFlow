@@ -491,7 +491,7 @@
                     "placeholder": "Образ плагина"
                 },
                 "pipeline_path": {
-                    "default": "По умолчанию: .woodpecker/*.{'{yaml,yml}'} -> .woodpecker.yaml -> .woodpecker.yml",
+                    "default": "По умолчанию: .cloudyflow/*.{'{yaml,yml}'} -> cloudyflow.yaml -> cloudyflow.yml",
                     "desc": "Путь к конфигурации вашего конвейера (например: {0}). При указании директории путь должен заканчиваться символом {1}.",
                     "desc_path_example": "мой/путь/",
                     "path": "Конфигурация конвейера",
@@ -625,7 +625,7 @@
             "title": "Последние посещённые"
         }
     },
-    "running_version": "Вы используете Woodpecker {0}",
+    "running_version": "Вы используете CloudyFlow {0}",
     "search": "Поиск…",
     "time": {
         "days_short": "д.",
@@ -638,7 +638,6 @@
         "just_now": "только что"
     },
     "unknown_error": "Произошла неизвестная ошибка",
-    "update_woodpecker": "Пожалуйста, обновите свой экземпляр Woodpecker до {0}",
     "url": "URL",
     "user": {
         "access_denied": "У вас нет прав для входа в систему",
@@ -846,7 +845,7 @@
     "leave_empty_to_keep_current_value": "Оставьте пустым, чтобы сохранить текущее значение",
     "forges_desc": "Настройте платформы c репозиториями, для которых требуется выполнение Woodpecker.",
     "merge_ref_desc": "Ref-основание для слияния. Используется для определения изменений в запросах на слияние.",
-    "login_to_woodpecker_with": "Войти в Woodpecker через",
+    "login_to_woodpecker_with": "Войти в CloudyFlow через",
     "fullscreen": "Полноэкранный режим",
     "exit_fullscreen": "Выйти из полноэкранного режима",
     "oauth_redirect_url": "URL перенаправления OAuth",

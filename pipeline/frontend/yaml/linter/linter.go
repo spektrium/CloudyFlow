@@ -227,7 +227,7 @@ func (l *Linter) lintDependsOn(config *WorkflowConfig, c *types.Container, area 
 			linterErr,
 			newLinterError(
 				"One or more of the specified dependencies do not exist",
-				config.File, fmt.Sprintf("%s.%s.depends_on", area, c.Name), false,
+				config.File, fmt.Sprintf("%s.%s.needs", area, c.Name), false,
 			),
 		)
 	}
@@ -237,7 +237,7 @@ func (l *Linter) lintDependsOn(config *WorkflowConfig, c *types.Container, area 
 func (l *Linter) lintImage(config *WorkflowConfig, c *types.Container, area string) error {
 	if c.Manual.Enabled && c.Manual.Approval {
 		if c.Image != "" || len(c.Commands) != 0 || len(c.Entrypoint) != 0 {
-			return newLinterError("An approval manual does not run a container", config.File, fmt.Sprintf("%s.%s", area, c.Name), false)
+			return newLinterError("An approval gate does not run a container", config.File, fmt.Sprintf("%s.%s", area, c.Name), false)
 		}
 		return nil
 	}
@@ -250,7 +250,7 @@ func (l *Linter) lintImage(config *WorkflowConfig, c *types.Container, area stri
 func (l *Linter) lintManual(config *WorkflowConfig) error {
 	var linterErr error
 	if config.Workflow.Manual.Enabled {
-		linterErr = multierr.Append(linterErr, l.manualUseError(config, "manual", config.Workflow.Manual))
+		linterErr = multierr.Append(linterErr, l.manualUseError(config, "approval", config.Workflow.Manual))
 	}
 	for _, container := range config.Workflow.Steps.ContainerList {
 		linterErr = multierr.Append(linterErr, l.lintStepManual(config, container, "steps"))
@@ -258,16 +258,16 @@ func (l *Linter) lintManual(config *WorkflowConfig) error {
 	for _, container := range config.Workflow.Services.ContainerList {
 		if container.Manual.Enabled || len(container.Inputs) > 0 {
 			linterErr = multierr.Append(linterErr, newLinterError(
-				"manual is not valid on a service",
-				config.File, fmt.Sprintf("services.%s.manual", container.Name), false,
+				"approval is not valid on a service",
+				config.File, fmt.Sprintf("services.%s.approval", container.Name), false,
 			))
 		}
 	}
 	for _, container := range config.Workflow.Clone.ContainerList {
 		if container.Manual.Enabled || len(container.Inputs) > 0 {
 			linterErr = multierr.Append(linterErr, newLinterError(
-				"manual is not valid on a clone step",
-				config.File, fmt.Sprintf("clone.%s.manual", container.Name), false,
+				"approval is not valid on a clone step",
+				config.File, fmt.Sprintf("clone.%s.approval", container.Name), false,
 			))
 		}
 	}
@@ -276,9 +276,9 @@ func (l *Linter) lintManual(config *WorkflowConfig) error {
 
 func (l *Linter) lintStepManual(config *WorkflowConfig, container *types.Container, area string) error {
 	var linterErr error
-	field := fmt.Sprintf("%s.%s.manual", area, container.Name)
+	field := fmt.Sprintf("%s.%s.approval", area, container.Name)
 	if len(container.Inputs) > 0 && !container.Manual.Enabled {
-		linterErr = multierr.Append(linterErr, newLinterError("inputs require manual", config.File, field, false))
+		linterErr = multierr.Append(linterErr, newLinterError("inputs require approval", config.File, field, false))
 	}
 	for name, input := range container.Inputs {
 		if err := input.Check(); err != nil {
@@ -298,7 +298,7 @@ func (l *Linter) manualUseError(config *WorkflowConfig, field string, manual typ
 	}
 	if !l.manualExecution {
 		linterErr = multierr.Append(linterErr, newLinterError(
-			"manual is not executed yet and would run immediately, so this configuration is rejected",
+			"approval is not executed yet and would run immediately, so this configuration is rejected",
 			config.File, field, false,
 		))
 	}

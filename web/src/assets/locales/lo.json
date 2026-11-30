@@ -542,7 +542,6 @@
     "default": "ຄ່າເລີ່ມຕົ້ນ",
     "info": "ຂໍ້ມູນ",
     "running_version": "ທ່ານກຳລັງໃຊ້ Woodpecker ເວີຊັນ {0}",
-    "update_woodpecker": "ກະລຸນາອັບເດດ Woodpecker ຂອງທ່ານໃຫ້ເປັນເວີຊັນ {0}",
     "global_level_secret": "ຄວາມລັບລະດັບໂລກ",
     "org_level_secret": "ຄວາມລັບລະດັບອົງກອນ",
     "global_level_registry": "ຄັງເກັບອິເມຈລະດັບໂລກ",

@@ -42,9 +42,6 @@
           <span>{{ $t('shell.product') }}</span>
         </router-link>
         <div class="ml-auto flex items-center gap-2">
-          <a class="hidden rounded-md px-2 py-1 text-sm hover:bg-white/10 sm:inline" href="https://woodpecker-ci.org/">
-            {{ $t('docs') }}
-          </a>
           <a
             v-if="enableSwagger"
             class="hidden rounded-md px-2 py-1 text-sm hover:bg-white/10 sm:inline"

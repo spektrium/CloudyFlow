@@ -32,8 +32,8 @@ steps:
   approve:
     image: alpine
     commands: [echo ok]
-    manual: true
-    depends_on: [build]
+    approval: true
+    needs: [build]
 `)
 	require.NoError(t, err)
 

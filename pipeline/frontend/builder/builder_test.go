@@ -312,7 +312,7 @@ steps:
   - name: deploy
     image: scratch
 
-depends_on:
+needs:
   - lint
   - test
 `)},
@@ -323,7 +323,7 @@ steps:
   - name: deploy
     image: scratch
 
-depends_on:
+needs:
   - missing
 `)},
 		},
@@ -594,7 +594,7 @@ when:
 steps:
   - name: build
     image: scratch
-depends_on: [ zerostep ]
+needs: [ zerostep ]
 `)},
 			{Name: "shouldbefilteredtoo", Data: []byte(`
 when:
@@ -602,7 +602,7 @@ when:
 steps:
   - name: build
     image: scratch
-depends_on: [ shouldbefiltered ]
+needs: [ shouldbefiltered ]
 `)},
 		},
 	}
@@ -709,7 +709,7 @@ when:
 steps:
   - name: build
     image: scratch
-depends_on:
+needs:
   - non-existing
 `),
 			},
@@ -729,7 +729,7 @@ func TestWorkflowDependencyCycle(t *testing.T) {
 	workflow := func(name, dependsOn string) *YamlFile {
 		data := "when:\n  event: push\nsteps:\n  - name: build\n    image: scratch\n"
 		if dependsOn != "" {
-			data += "depends_on: " + dependsOn + "\n"
+			data += "needs: " + dependsOn + "\n"
 		}
 		return &YamlFile{Name: name, Data: []byte(data)}
 	}
@@ -820,7 +820,7 @@ when:
 steps:
   - name: deploy
     image: scratch
-depends_on:
+needs:
   - check-a
   - name: check-b
     optional: true
@@ -863,7 +863,7 @@ when:
 steps:
   - name: deploy
     image: scratch
-depends_on:
+needs:
   - check-a
   - name: check-b
     optional: true
@@ -901,7 +901,7 @@ when:
 steps:
   - name: deploy
     image: scratch
-depends_on:
+needs:
   - missing
   - name: check-a
     optional: true
@@ -940,7 +940,7 @@ when:
 steps:
   - name: deploy
     image: scratch
-depends_on:
+needs:
   - check-a
   - name: check-b
     optional: true
@@ -971,7 +971,7 @@ when:
 steps:
   - name: check
     image: scratch
-depends_on:
+needs:
   - missing
 `)},
 				{Name: "deploy", Data: []byte(`
@@ -980,7 +980,7 @@ when:
 steps:
   - name: deploy
     image: scratch
-depends_on:
+needs:
   - name: broken
     optional: true
 `)},
@@ -1308,7 +1308,7 @@ steps:
 steps:
   - name: build
     image: scratch
-depends_on: [lint]
+needs: [lint]
 `)},
 		{Name: "deploy", Data: []byte(`
 when:
@@ -1316,7 +1316,7 @@ when:
 steps:
   - name: deploy
     image: scratch
-depends_on: [build]
+needs: [build]
 `)},
 		{Name: "push-only", Data: []byte(`
 when:
@@ -1380,7 +1380,7 @@ steps:
 steps:
   - name: deploy
     image: scratch
-depends_on:
+needs:
   - lint
   - name: test
     optional: true
@@ -1594,8 +1594,8 @@ func TestSelectedWorkflowSubstitutedDependencies(t *testing.T) {
 				SelectedWorkflow:    "deploy",
 				Yamls: []*YamlFile{
 					{Name: "lint", Data: []byte("steps:\n  - name: lint\n    image: scratch\n")},
-					{Name: "build", Data: []byte("depends_on: [\"${PARENT:-lint}\"]\nsteps:\n  - name: build\n    image: scratch\n")},
-					{Name: "deploy", Data: []byte(tt.matrix + "depends_on:\n  - name: \"" + tt.dependency + "\"\n  - name: ignored\n    optional: true\nsteps:\n  - name: deploy\n    image: scratch\n")},
+					{Name: "build", Data: []byte("needs: [\"${PARENT:-lint}\"]\nsteps:\n  - name: build\n    image: scratch\n")},
+					{Name: "deploy", Data: []byte(tt.matrix + "needs:\n  - name: \"" + tt.dependency + "\"\n  - name: ignored\n    optional: true\nsteps:\n  - name: deploy\n    image: scratch\n")},
 					{Name: "ignored", Data: []byte("when:\n  evaluate: 'int(DEPLOY_COUNT) > 0'\nsteps:\n  - name: ignored\n    image: scratch\n")},
 				},
 			}
@@ -1657,7 +1657,7 @@ steps:
     image: scratch
   - name: approve
     image: scratch
-    manual: true
+    approval: true
   - name: deploy
     image: scratch
 `),

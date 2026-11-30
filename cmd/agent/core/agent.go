@@ -40,6 +40,7 @@ import (
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/backend"
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/backend/types"
 	"go.woodpecker-ci.org/woodpecker/v3/rpc"
+	"go.woodpecker-ci.org/woodpecker/v3/server/services/storage"
 	"go.woodpecker-ci.org/woodpecker/v3/shared/logger"
 	"go.woodpecker-ci.org/woodpecker/v3/shared/utils"
 	"go.woodpecker-ci.org/woodpecker/v3/version"
@@ -265,10 +266,19 @@ func run(ctx context.Context, c *cli.Command, backends []types.Backend) error {
 		}
 	})
 
+	var objects storage.Store
+	if path := c.String("storage-path"); path != "" {
+		objects, err = storage.NewLocal(path)
+		if err != nil {
+			return fmt.Errorf("could not open workspace storage: %w", err)
+		}
+	}
+
 	// https://go.dev/blog/go1.22 fixed scope for goroutines in loops
 	for i := range maxWorkflows {
 		serviceWaitingGroup.Go(func() error {
 			runner := agent.NewRunner(client, filter, hostname, agentConfig.AgentID, counter, backendEngine)
+			runner.SetObjectStore(objects)
 			log.Debug().Msgf("created new runner %d", i)
 
 			for {

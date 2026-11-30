@@ -297,6 +297,18 @@ func (e *local) DestroyWorkflow(_ context.Context, _ *types.Config, taskUUID str
 	return err
 }
 
+// WorkspaceDir returns the host directory shared by the steps of this task.
+func (e *local) WorkspaceDir(taskUUID string) (string, error) {
+	state, err := e.getWorkflowState(taskUUID)
+	if err != nil {
+		return "", err
+	}
+	if state.workspaceDir == "" {
+		return "", fmt.Errorf("workflow %s has no workspace directory", taskUUID)
+	}
+	return state.workspaceDir, nil
+}
+
 func (e *local) getWorkflowState(taskUUID string) (*workflowState, error) {
 	state, ok := e.workflows.Load(taskUUID)
 	if !ok {

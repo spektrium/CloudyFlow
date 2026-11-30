@@ -20,6 +20,9 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
+	"path"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -33,6 +36,12 @@ import (
 
 type dummy struct {
 	kv sync.Map
+}
+
+// workflowEnv is the per-task state of the dummy backend.
+type workflowEnv struct {
+	stop chan struct{}
+	dir  string
 }
 
 const (
@@ -53,6 +62,15 @@ const (
 	EnvKeyStepStateError = "STEP_STATE_ERROR"
 	// EnvKeyStepDestroyFail makes DestroyStep fail after the step finished.
 	EnvKeyStepDestroyFail = "STEP_DESTROY_FAIL"
+	// EnvKeyWorkspaceWrite is a relative path the step writes inside the workspace.
+	EnvKeyWorkspaceWrite = "WORKSPACE_WRITE"
+	// EnvKeyWorkspaceBody is the content written to EnvKeyWorkspaceWrite.
+	EnvKeyWorkspaceBody = "WORKSPACE_BODY"
+	// EnvKeyWorkspaceRead is a relative path the step reads. A missing file or
+	// a body other than EnvKeyWorkspaceExpect fails the step.
+	EnvKeyWorkspaceRead = "WORKSPACE_READ"
+	// EnvKeyWorkspaceExpect is the body required by EnvKeyWorkspaceRead.
+	EnvKeyWorkspaceExpect = "WORKSPACE_EXPECT"
 
 	// Internal const.
 	stepStateStarted   = "started"
@@ -106,8 +124,33 @@ func (e *dummy) SetupWorkflow(_ context.Context, _ *backend_types.Config, taskUU
 		return fmt.Errorf("expected fail to setup workflow")
 	}
 	log.Trace().Str("taskUUID", taskUUID).Msg("create workflow environment")
-	e.kv.Store(workflowKey(taskUUID), make(chan struct{}))
+	dir, err := os.MkdirTemp("", "cloudyflow-dummy-*")
+	if err != nil {
+		return err
+	}
+	e.kv.Store(workflowKey(taskUUID), &workflowEnv{stop: make(chan struct{}), dir: dir})
 	return nil
+}
+
+// WorkspaceDir returns the directory created for this task.
+func (e *dummy) WorkspaceDir(taskUUID string) (string, error) {
+	env, err := e.workflow(taskUUID)
+	if err != nil {
+		return "", err
+	}
+	return env.dir, nil
+}
+
+func (e *dummy) workflow(taskUUID string) (*workflowEnv, error) {
+	raw, exist := e.kv.Load(workflowKey(taskUUID))
+	if !exist {
+		return nil, fmt.Errorf("expect env of workflow %s to exist but found none to destroy", taskUUID)
+	}
+	env, ok := raw.(*workflowEnv)
+	if !ok || env == nil || env.stop == nil {
+		return nil, fmt.Errorf("workflow stop chan not found")
+	}
+	return env, nil
 }
 
 func (e *dummy) StartStep(_ context.Context, step *backend_types.Step, taskUUID string) error {
@@ -127,6 +170,14 @@ func (e *dummy) StartStep(_ context.Context, step *backend_types.Step, taskUUID 
 
 	if stepStartFail, _ := strconv.ParseBool(step.Environment[EnvKeyStepStartFail]); stepStartFail {
 		return fmt.Errorf("expected fail to start step")
+	}
+
+	env, err := e.workflow(taskUUID)
+	if err != nil {
+		return err
+	}
+	if err := applyWorkspaceFixture(env.dir, step.Environment); err != nil {
+		return err
 	}
 
 	expectStepType, testStepType := step.Environment[EnvKeyStepType]
@@ -164,15 +215,11 @@ func sleepWithContext(ctx context.Context, stop <-chan struct{}, d time.Duration
 func (e *dummy) WaitStep(ctx context.Context, step *backend_types.Step, taskUUID string) (*backend_types.State, error) {
 	log.Trace().Str("taskUUID", taskUUID).Msgf("wait for step %s", step.Name)
 
-	rawWC, exist := e.kv.Load(workflowKey(taskUUID))
-	if !exist {
-		err := fmt.Errorf("expect env of workflow %s to exist but found none to destroy", taskUUID)
+	env, err := e.workflow(taskUUID)
+	if err != nil {
 		return &backend_types.State{Error: err}, err
 	}
-	wc, ok := rawWC.(chan struct{})
-	if !ok {
-		return nil, fmt.Errorf("workflow stop chan not found")
-	}
+	wc := env.stop
 
 	key := stepKey(taskUUID, step.UUID)
 
@@ -292,18 +339,75 @@ func (e *dummy) DestroyStep(_ context.Context, step *backend_types.Step, taskUUI
 func (e *dummy) DestroyWorkflow(_ context.Context, _ *backend_types.Config, taskUUID string) error {
 	log.Trace().Str("taskUUID", taskUUID).Msgf("delete workflow environment")
 
-	rawWC, exist := e.kv.Load(workflowKey(taskUUID))
-	if !exist {
-		return fmt.Errorf("expect env of workflow %s to exist but found none to destroy", taskUUID)
+	env, err := e.workflow(taskUUID)
+	if err != nil {
+		return err
 	}
-	wc, ok := rawWC.(chan struct{})
-	if !ok {
-		return fmt.Errorf("workflow stop chan not found")
+	close(env.stop)
+	if env.dir != "" {
+		if err := os.RemoveAll(env.dir); err != nil {
+			return err
+		}
 	}
-	close(wc)
 
 	e.kv.Delete(workflowKey(taskUUID))
 	return nil
+}
+
+func applyWorkspaceFixture(root string, env map[string]string) error {
+	if env == nil {
+		return nil
+	}
+	if name := env[EnvKeyWorkspaceWrite]; name != "" {
+		if err := writeWorkspaceFile(root, name, env[EnvKeyWorkspaceBody]); err != nil {
+			return err
+		}
+	}
+	if name := env[EnvKeyWorkspaceRead]; name != "" {
+		body, err := readWorkspaceFile(root, name)
+		if err != nil {
+			return err
+		}
+		if body != env[EnvKeyWorkspaceExpect] {
+			return fmt.Errorf("workspace file %s = %q, expected %q", name, body, env[EnvKeyWorkspaceExpect])
+		}
+	}
+	return nil
+}
+
+func writeWorkspaceFile(root, name, body string) error {
+	rel, err := workspaceRel(name)
+	if err != nil {
+		return err
+	}
+	dest := filepath.Join(root, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(dest, []byte(body), 0o600)
+}
+
+func readWorkspaceFile(root, name string) (string, error) {
+	rel, err := workspaceRel(name)
+	if err != nil {
+		return "", err
+	}
+	body, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+	if err != nil {
+		return "", err
+	}
+	return string(body), nil
+}
+
+func workspaceRel(name string) (string, error) {
+	if name == "" || strings.ContainsAny(name, `\:`) || strings.HasPrefix(name, "/") || path.IsAbs(name) {
+		return "", fmt.Errorf("workspace path %q is not allowed", name)
+	}
+	cleaned := path.Clean(name)
+	if cleaned == "." || cleaned == ".." || strings.HasPrefix(cleaned, "../") {
+		return "", fmt.Errorf("workspace path %q is not allowed", name)
+	}
+	return cleaned, nil
 }
 
 func dummyExecStepOutput(step *backend_types.Step) string {

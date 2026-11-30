@@ -50,6 +50,7 @@ type Runtime struct {
 
 	taskUUID    string
 	description map[string]string
+	workspace   Workspace
 }
 
 // New returns a new Runtime for the given workflow spec and options.

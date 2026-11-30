@@ -65,7 +65,7 @@ type ErrStepDuplicateName struct {
 }
 
 func (err *ErrStepDuplicateName) Error() string {
-	return fmt.Sprintf("step name '%s' is used more than once, step names must be unique to be referenced by 'depends_on'", err.name)
+	return fmt.Sprintf("step name '%s' is used more than once, step names must be unique to be referenced by 'needs'", err.name)
 }
 
 func (*ErrStepDuplicateName) Is(target error) bool {

@@ -32,12 +32,12 @@ type Container struct {
 	Settings    map[string]any     `yaml:"settings,omitempty"`
 	Environment map[string]any     `yaml:"environment,omitempty"`
 	// flow control
-	DependsOn constraint.DependsOn `yaml:"depends_on,omitempty"`
+	DependsOn constraint.DependsOn `yaml:"needs,omitempty"`
 	When      constraint.When      `yaml:"when,omitempty"`
 	Failure   string               `yaml:"failure,omitempty"`
 	Detached  bool                 `yaml:"detach,omitempty"`
-	// Manual waits for play. Parsing it does not make the scheduler wait.
-	Manual Manual           `yaml:"manual,omitempty"`
+	// Manual waits for play. The file key is approval. Parsing it does not make the scheduler wait.
+	Manual Manual           `yaml:"approval,omitempty"`
 	Inputs map[string]Input `yaml:"inputs,omitempty"`
 	// state
 	Volumes Volumes `yaml:"volumes,omitempty"`

@@ -501,7 +501,6 @@
     "default": "defaŭlta",
     "info": "Info",
     "running_version": "Vi uzas Woodpecker {0}",
-    "update_woodpecker": "Bonvolu ĝisdatigi vian Woodpecker-instancon al {0}",
     "global_level_secret": "tutmonda sekreto",
     "org_level_secret": "organiza sekreto",
     "login_to_cli": "Ensaluti al CLI",

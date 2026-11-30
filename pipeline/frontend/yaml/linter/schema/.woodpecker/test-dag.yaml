@@ -3,20 +3,20 @@ steps:
     image: test
 
   second:
-    depends_on: first
+    needs: first
     image: test
 
   next:
     image: test
-    depends_on:
+    needs:
       - first
       - second
 
   some:
     image: test
-    depends_on:
+    needs:
       - first
 
   last:
     image: test
-    depends_on: next
+    needs: next

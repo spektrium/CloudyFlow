@@ -15,8 +15,9 @@
 | Просмотр логов выбранного step | Уже было, встроено в новую страницу | `PipelineLog.vue` |
 | Restart, cancel, approve/decline protected pipeline | Уже было | `PipelineWrapper.vue`, `Pipeline.vue` |
 | Старый список шагов | Сохранён переключателем «Список шагов» | `Pipeline.vue` |
-| Разбор `manual` и `inputs`, отказ запускать их как обычный шаг | Tested | `pipeline/frontend/yaml/types/manual.go`, lint и compiler. В задачу попадают только готовые шаги |
-| Очередь режет workflow на границе manual | Tested | `server/pipeline/queue.go`. Без manual одна задача, как раньше. Play и workspace ещё нет |
+| Разбор `approval` и `needs`, отказ от ключей `manual` и `depends_on` в файле | Tested | `pipeline/frontend/yaml`. В JSON записи поле по-прежнему `depends_on`. Play ещё нет |
+| Очередь режет workflow на границе manual | Tested | `server/pipeline/queue.go`. Без manual одна задача, как раньше. Play ещё нет |
+| Архив workspace между сегментами | Tested | `server/services/storage`, `pipeline/workspace`. Общий каталог `WOODPECKER_STORAGE_PATH`. Docker и Kubernetes каталог не отдают и такой сегмент завершают ошибкой |
 | Таблицы сегментов и восстановление `waiting` без повторной постановки в очередь | Tested | миграция `034` `add-workflow-segments`. Sqlite в контейнере с CGO. MySQL и Postgres не проверялись |
 | Артефакты, кеш, environments, RBAC, audit | Not started | `KNOWN_LIMITATIONS.md` |
 | Счётчики на обзоре | Implemented, только по ленте `GET` pipeline feed | не all-time аналитика |

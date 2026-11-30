@@ -75,6 +75,37 @@ func TestPipelineTasksStopsAtAManualBoundary(t *testing.T) {
 		}
 	}
 	assert.Equal(t, []string{"lint"}, names)
+	require.NotNil(t, workflow.Workspace)
+	assert.Equal(t, "workspaces/42/9/0", workflow.Workspace.PublishKey)
+	assert.Empty(t, workflow.Workspace.RestoreKey)
+	assert.Equal(t, 10000, workflow.Workspace.MaxFiles)
+	assert.Equal(t, int64(512<<20), workflow.Workspace.MaxBytes)
+}
+
+func TestPipelineTasksRestoresTheArchiveFromTheSegmentThatRan(t *testing.T) {
+	repo := &model.Repo{ID: 7}
+	active := &model.Pipeline{ID: 42, Created: 10}
+	item := &builder.Item{
+		Workflow: &builder.Workflow{ID: 9, Name: "deploy"},
+		Config: &backend_types.Config{Stages: []*backend_types.Stage{{Steps: []*backend_types.Step{
+			{Name: "deploy"},
+		}}}},
+		Segments: []builder.Segment{
+			{ID: 3, Position: 0, Kind: "auto", StepNames: []string{"lint"}, NeedsAgent: true},
+			{ID: 4, Position: 1, Kind: "manual", StepNames: []string{"approve"}, NeedsAgent: false, DependsOn: []int{0}},
+			{ID: 5, Position: 2, Kind: "auto", StepNames: []string{"deploy"}, NeedsAgent: true, Ready: true, Attempt: 1, DependsOn: []int{1}},
+		},
+	}
+
+	tasks, err := pipelineTasks(repo, nil, active, []*builder.Item{item})
+	require.NoError(t, err)
+	require.Len(t, tasks, 1)
+
+	var workflow rpc.Workflow
+	require.NoError(t, json.Unmarshal(tasks[0].Data, &workflow))
+	require.NotNil(t, workflow.Workspace)
+	assert.Equal(t, "workspaces/42/9/0", workflow.Workspace.RestoreKey)
+	assert.Empty(t, workflow.Workspace.PublishKey)
 }
 
 func TestPipelineTasksQueuesNothingWhileTheWorkflowManualWaits(t *testing.T) {

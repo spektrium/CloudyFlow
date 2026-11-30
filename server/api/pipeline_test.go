@@ -766,7 +766,7 @@ func TestGetRepoWorkflows(t *testing.T) {
 
 	configData := []*forge_types.FileMeta{
 		{Name: "lint", Data: []byte("steps:\n  - name: lint\n    image: alpine")},
-		{Name: "build", Data: []byte("depends_on: [lint]\nsteps:\n  - name: build\n    image: alpine")},
+		{Name: "build", Data: []byte("needs: [lint]\nsteps:\n  - name: build\n    image: alpine")},
 		{Name: "push-only", Data: []byte("when:\n  event: push\nsteps:\n  - name: push\n    image: alpine")},
 		{Name: "matrix", Data: []byte("matrix:\n  GO: ['1', '2']\nsteps:\n  - name: test\n    image: golang:${GO}")},
 	}

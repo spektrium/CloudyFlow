@@ -517,7 +517,6 @@
     "default": "standard",
     "info": "Info",
     "running_version": "Du kjører Woodpecker {0}",
-    "update_woodpecker": "Vennligst oppdater din Woodpecker-tjener til {0}",
     "global_level_secret": "global hemmelighet",
     "login_to_cli": "Logg inn til CLI",
     "login_to_cli_description": "Hvis du fortsetter blir du logget inn til CLIet.",

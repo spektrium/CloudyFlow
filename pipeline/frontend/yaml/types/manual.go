@@ -22,9 +22,12 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// Manual is a wait-for-play boundary. `manual: true` means enabled and blocking.
-// An object without `enabled: false` is enabled. Blocking and optional together
-// are rejected. The scheduler does not execute this yet.
+// Manual is a wait-for-play boundary. The pipeline file writes it as `approval`.
+// `approval: true` means enabled and blocking. A string is the confirmation
+// message and is also blocking. Blocking and optional together are rejected.
+// The scheduler does not execute this yet. Approval is set for a gate that
+// does not start a container; NormalizeApproval on the workflow decides that
+// from the step image.
 type Manual struct {
 	Enabled      bool   `yaml:"enabled,omitempty"`
 	Blocking     bool   `yaml:"blocking,omitempty"`
@@ -40,48 +43,71 @@ func (m Manual) IsZero() bool {
 	return !m.Enabled
 }
 
-// UnmarshalYAML accepts `manual: true` and the object form.
+// approvalFile is the object form of the approval key. It is separate from
+// Manual so decoding does not call UnmarshalYAML again.
+type approvalFile struct {
+	Message   string `yaml:"message,omitempty"`
+	Blocking  bool   `yaml:"blocking,omitempty"`
+	Optional  bool   `yaml:"optional,omitempty"`
+	Timeout   string `yaml:"timeout,omitempty"`
+	Protected bool   `yaml:"protected,omitempty"`
+}
+
+// UnmarshalYAML accepts `approval: true`, `approval: "message"`, and the object form.
 func (m *Manual) UnmarshalYAML(value *yaml.Node) error {
 	if value.Kind == yaml.DocumentNode && len(value.Content) == 1 {
 		value = value.Content[0]
 	}
-	if value.Kind == yaml.AliasNode {
+	if value.Kind == yaml.AliasNode && value.Alias != nil {
 		value = value.Alias
 	}
 
 	switch value.Kind {
 	case yaml.ScalarNode:
 		var enabled bool
-		if err := value.Decode(&enabled); err != nil {
-			return fmt.Errorf("manual must be a boolean or a mapping: %w", err)
+		if err := value.Decode(&enabled); err == nil {
+			if enabled {
+				*m = Manual{Enabled: true, Blocking: true}
+			}
+			return nil
 		}
-		if enabled {
-			*m = Manual{Enabled: true, Blocking: true}
+		var message string
+		if err := value.Decode(&message); err != nil {
+			return fmt.Errorf("approval must be a boolean, a message, or a mapping: %w", err)
+		}
+		if message != "" {
+			*m = Manual{Enabled: true, Blocking: true, Confirmation: message}
 		}
 		return nil
 	case yaml.MappingNode:
-		type manualAlias Manual
-		var decoded manualAlias
-		if err := value.Decode(&decoded); err != nil {
-			return fmt.Errorf("manual mapping is invalid: %w", err)
+		allowed := map[string]bool{
+			"message": true, "blocking": true, "optional": true, "timeout": true, "protected": true,
 		}
-		enabled := true
 		for i := 0; i+1 < len(value.Content); i += 2 {
-			if value.Content[i].Value == "enabled" {
-				enabled = decoded.Enabled
+			key := value.Content[i].Value
+			if !allowed[key] {
+				return fmt.Errorf("approval field %q is not part of the pipeline language", key)
 			}
 		}
-		decoded.Enabled = enabled
-		if decoded.Enabled && decoded.Blocking && decoded.Optional {
-			return fmt.Errorf("manual cannot be both blocking and optional")
+		var decoded approvalFile
+		if err := value.Decode(&decoded); err != nil {
+			return fmt.Errorf("approval mapping is invalid: %w", err)
 		}
-		if decoded.Enabled && !decoded.Blocking && !decoded.Optional {
-			decoded.Blocking = true
+		if decoded.Blocking && decoded.Optional {
+			return fmt.Errorf("approval cannot be both blocking and optional")
 		}
-		*m = Manual(decoded)
+		manual := Manual{
+			Enabled:      true,
+			Blocking:     decoded.Blocking || !decoded.Optional,
+			Optional:     decoded.Optional,
+			Confirmation: decoded.Message,
+			Timeout:      decoded.Timeout,
+			Protected:    decoded.Protected,
+		}
+		*m = manual
 		return nil
 	default:
-		return fmt.Errorf("manual must be a boolean or a mapping")
+		return fmt.Errorf("approval must be a boolean, a message, or a mapping")
 	}
 }
 
@@ -91,11 +117,11 @@ func (m Manual) Check() error {
 		return nil
 	}
 	if m.Blocking && m.Optional {
-		return fmt.Errorf("manual cannot be both blocking and optional")
+		return fmt.Errorf("approval cannot be both blocking and optional")
 	}
 	if m.Timeout != "" {
 		if _, err := time.ParseDuration(m.Timeout); err != nil {
-			return fmt.Errorf("manual timeout must be a duration such as 24h: %w", err)
+			return fmt.Errorf("approval timeout must be a duration such as 24h: %w", err)
 		}
 	}
 	return nil

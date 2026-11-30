@@ -1,8 +1,8 @@
 {
-  "title": "Woodpecker CI configuration file",
+  "title": "CloudyFlow pipeline file",
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://raw.githubusercontent.com/woodpecker-ci/woodpecker/main/pipeline/frontend/yaml/linter/schema/schema.json",
-  "description": "Schema of a Woodpecker pipeline file. Read more: https://woodpecker-ci.org/docs/usage/workflow-syntax",
+  "description": "Schema of a CloudyFlow pipeline file.",
   "type": "object",
   "required": ["steps"],
   "additionalProperties": false,
@@ -38,13 +38,13 @@
     "labels": {
       "$ref": "#/definitions/labels"
     },
-    "depends_on": {
-      "description": "List of workflow dependencies. Accepts strings or objects with name and optional fields. Read more: https://woodpecker-ci.org/docs/usage/workflows#flow-control",
+    "needs": {
+      "description": "Workflows that must finish before this file starts. Accepts strings or objects with name and optional fields.",
       "$ref": "#/definitions/depends_on_list"
     },
-    "manual": {
-      "description": "Wait for an explicit play before this workflow starts. The scheduler rejects this until segment execution is enabled.",
-      "$ref": "#/definitions/manual"
+    "approval": {
+      "description": "Wait for a person before this workflow starts. A string is the confirmation message.",
+      "$ref": "#/definitions/approval"
     },
     "concurrency": {
       "description": "Limit how many instances of this workflow may run at the same time. Read more: https://woodpecker-ci.org/docs/usage/workflows#concurrency",
@@ -395,12 +395,12 @@
         "volumes": {
           "$ref": "#/definitions/step_volumes"
         },
-        "depends_on": {
-          "description": "Execute a step after another step has finished. Accepts strings or objects with name and optional fields.",
+        "needs": {
+          "description": "Steps that must finish before this step starts. Accepts strings or objects with name and optional fields.",
           "$ref": "#/definitions/depends_on_list"
         },
-        "manual": {
-          "$ref": "#/definitions/manual"
+        "approval": {
+          "$ref": "#/definitions/approval"
         },
         "inputs": {
           "$ref": "#/definitions/step_inputs"
@@ -459,12 +459,12 @@
         "volumes": {
           "$ref": "#/definitions/step_volumes"
         },
-        "depends_on": {
-          "description": "Execute a step after another step has finished. Accepts strings or objects with name and optional fields.",
+        "needs": {
+          "description": "Steps that must finish before this step starts. Accepts strings or objects with name and optional fields.",
           "$ref": "#/definitions/depends_on_list"
         },
-        "manual": {
-          "$ref": "#/definitions/manual"
+        "approval": {
+          "$ref": "#/definitions/approval"
         },
         "inputs": {
           "$ref": "#/definitions/step_inputs"
@@ -482,21 +482,21 @@
       }
     },
     "approval_step": {
-      "description": "A manual approval that does not start a container.",
+      "description": "A person confirms this step. It does not start a container.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["manual"],
+      "required": ["approval"],
       "properties": {
         "name": {
           "type": "string"
         },
-        "manual": {
-          "$ref": "#/definitions/manual"
+        "approval": {
+          "$ref": "#/definitions/approval"
         },
         "inputs": {
           "$ref": "#/definitions/step_inputs"
         },
-        "depends_on": {
+        "needs": {
           "$ref": "#/definitions/depends_on_list"
         },
         "when": {
@@ -1143,30 +1143,28 @@
         "type": ["boolean", "string", "number"]
       }
     },
-    "manual": {
-      "description": "Wait for play. A boolean true is a blocking manual. Execution stays rejected until the scheduler can pause at this boundary.",
+    "approval": {
+      "description": "Wait for a person. A string is the confirmation message. true waits without a message. Without an image this step does not start a container.",
       "oneOf": [
         {
           "type": "boolean"
         },
         {
+          "type": "string",
+          "minLength": 1
+        },
+        {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "enabled": {
-              "type": "boolean"
+            "message": {
+              "type": "string"
             },
             "blocking": {
               "type": "boolean"
             },
             "optional": {
               "type": "boolean"
-            },
-            "approval": {
-              "type": "boolean"
-            },
-            "confirmation": {
-              "type": "string"
             },
             "timeout": {
               "type": "string"

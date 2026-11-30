@@ -41,6 +41,7 @@ import (
 	"go.woodpecker-ci.org/woodpecker/v3/server/services/log/addon"
 	"go.woodpecker-ci.org/woodpecker/v3/server/services/log/file"
 	"go.woodpecker-ci.org/woodpecker/v3/server/services/permissions"
+	"go.woodpecker-ci.org/woodpecker/v3/server/services/storage"
 	"go.woodpecker-ci.org/woodpecker/v3/server/store"
 	"go.woodpecker-ci.org/woodpecker/v3/server/store/datastore"
 	"go.woodpecker-ci.org/woodpecker/v3/server/store/types"
@@ -186,6 +187,15 @@ func setupEvilGlobals(ctx context.Context, c *cli.Command, s store.Store) (err e
 	if err != nil {
 		return fmt.Errorf("could not setup log store: %w", err)
 	}
+	if path := c.String("storage-path"); path != "" {
+		objects, err := storage.NewLocal(path)
+		if err != nil {
+			return fmt.Errorf("could not setup storage: %w", err)
+		}
+		server.Config.Services.Objects = objects
+	}
+	server.Config.Pipeline.WorkspaceMaxFiles = c.Int("workspace-max-files")
+	server.Config.Pipeline.WorkspaceMaxBytes = int64(c.Int("workspace-max-bytes"))
 
 	// agents
 	server.Config.Agent.DisableUserRegisteredAgentRegistration = c.Bool("disable-user-agent-registration")

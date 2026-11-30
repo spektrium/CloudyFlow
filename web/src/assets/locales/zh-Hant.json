@@ -521,7 +521,6 @@
     "cli_login_denied": "登入至 CLI 被拒絕",
     "return_to_cli": "您現在可以關閉此分頁並回到 CLI。",
     "running_version": "您正在執行 Woodpecker {0}",
-    "update_woodpecker": "請更新您的 Woodpecker 實例至 {0}",
     "login_to_cli_description": "如果繼續，您將會被登入至 CLI。",
     "executable_desc": "附加元件執行檔路徑。",
     "skip_verify_desc": "略過 API 連線的 SSL 驗證。不推薦用於生產環境。",

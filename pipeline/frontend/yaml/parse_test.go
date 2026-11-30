@@ -228,7 +228,7 @@ steps:
       - go build
     when:
       event: push
-    depends_on: []
+    needs: []
   notify:
     image: slack
     settings:
@@ -241,7 +241,7 @@ services:
 labels:
   com.example.type: "build"
   com.example.team: "frontend"
-depends_on:
+needs:
   - lint
   - test
 concurrency: 1
@@ -354,7 +354,7 @@ concurrency:
 	workBin2, err := yaml.Marshal(work2)
 	require.NoError(t, err)
 
-	// `depends_on: []` on the build step round-trips intact; an empty
+	// `needs: []` on the build step round-trips intact; an empty
 	// list keeps the step in DAG mode rather than silently dropping back
 	// to sequential.
 	assert.EqualValues(t, `when:
@@ -380,7 +380,7 @@ steps:
     - name: build
       image: golang
       commands: go build
-      depends_on: []
+      needs: []
       when:
         event: push
     - name: notify
@@ -395,7 +395,7 @@ services:
 labels:
     com.example.team: frontend
     com.example.type: build
-depends_on:
+needs:
     - lint
     - test
 concurrency: 1

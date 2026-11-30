@@ -16,12 +16,12 @@ package constant
 
 import "time"
 
-// DefaultConfigOrder represent the priority in which woodpecker searches for a pipeline config by default
-// folders are indicated by supplying a trailing slash.
+// DefaultConfigOrder is the priority in which CloudyFlow searches for a pipeline file.
+// Folders are indicated by a trailing slash. A repository can still set its own path.
 var DefaultConfigOrder = []string{
-	".woodpecker/",
-	".woodpecker.yaml",
-	".woodpecker.yml",
+	".cloudyflow/",
+	"cloudyflow.yaml",
+	"cloudyflow.yml",
 }
 
 const (

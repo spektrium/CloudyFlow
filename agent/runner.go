@@ -30,7 +30,9 @@ import (
 	backend_types "go.woodpecker-ci.org/woodpecker/v3/pipeline/backend/types"
 	pipeline_errors "go.woodpecker-ci.org/woodpecker/v3/pipeline/errors"
 	pipeline_runtime "go.woodpecker-ci.org/woodpecker/v3/pipeline/runtime"
+	"go.woodpecker-ci.org/woodpecker/v3/pipeline/workspace"
 	"go.woodpecker-ci.org/woodpecker/v3/rpc"
+	"go.woodpecker-ci.org/woodpecker/v3/server/services/storage"
 	"go.woodpecker-ci.org/woodpecker/v3/shared/constant"
 	"go.woodpecker-ci.org/woodpecker/v3/shared/utils"
 )
@@ -44,6 +46,7 @@ type Runner struct {
 	agentID  int64
 	counter  *State
 	backend  backend_types.Backend
+	objects  storage.Store
 }
 
 func NewRunner(workEngine rpc.Peer, f rpc.Filter, h string, agentID int64, state *State, backend backend_types.Backend) Runner {
@@ -70,6 +73,13 @@ func formatAgentLabels(labels map[string]string) string {
 		return ""
 	}
 	return string(out)
+}
+
+// SetObjectStore is the local directory shared with the server.
+// Without it, a task that must restore or publish a workspace fails
+// instead of running on an empty directory.
+func (r *Runner) SetObjectStore(store storage.Store) {
+	r.objects = store
 }
 
 func GetShutdownContext() (context.Context, context.CancelFunc) {
@@ -190,9 +200,7 @@ func (r *Runner) Run(runnerCtx context.Context) error {
 	}
 
 	// Run pipeline
-	err = pipeline_runtime.New(
-		workflow.Config,
-		r.backend,
+	runOpts := []pipeline_runtime.Option{
 		pipeline_runtime.WithContext(workflowCtx),
 		pipeline_runtime.WithTaskUUID(fmt.Sprint(workflow.ID)),
 		pipeline_runtime.WithLogger(r.createLogger(logger, workflow)),
@@ -202,7 +210,21 @@ func (r *Runner) Run(runnerCtx context.Context) error {
 			"repo":            repoName,
 			"pipeline_number": pipelineNumber,
 		}),
-	).Run(runnerCtx)
+	}
+	if workflow.Workspace != nil {
+		restore, publish, bindErr := workspace.Bind(workflowCtx, r.objects, *workflow.Workspace)
+		if bindErr != nil {
+			err = bindErr
+		} else if restore != nil || publish != nil {
+			runOpts = append(runOpts, pipeline_runtime.WithWorkspace(pipeline_runtime.Workspace{
+				Restore: restore,
+				Publish: publish,
+			}))
+		}
+	}
+	if err == nil {
+		err = pipeline_runtime.New(workflow.Config, r.backend, runOpts...).Run(runnerCtx)
+	}
 
 	state.Finished = time.Now().Unix()
 

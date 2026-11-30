@@ -3,16 +3,16 @@ steps:
     image: dummy
     commands:
       - echo unit tests
-    depends_on: []
+    needs: []
 
   - name: test-integration
     image: dummy
     commands:
       - echo integration tests
-    depends_on: []
+    needs: []
 
   - name: deploy
     image: dummy
     commands:
       - echo deploying
-    depends_on: [test-unit, test-integration]
+    needs: [test-unit, test-integration]

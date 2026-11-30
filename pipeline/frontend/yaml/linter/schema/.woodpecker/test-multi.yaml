@@ -4,7 +4,7 @@ steps:
     commands:
       - go test
 
-depends_on:
+needs:
   - lint
   - build
   - test

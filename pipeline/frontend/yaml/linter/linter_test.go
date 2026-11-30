@@ -214,7 +214,7 @@ func TestLintErrors(t *testing.T) {
 			want: "Specified clone image does not match allow list, netrc is not injected",
 		},
 		{
-			from: "steps: { build: { image: golang }, publish: { image: golang, depends_on: [ binary ] } }",
+			from: "steps: { build: { image: golang }, publish: { image: golang, needs: [ binary ] } }",
 			want: "One or more of the specified dependencies do not exist",
 		},
 		{

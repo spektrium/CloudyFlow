@@ -1,6 +1,6 @@
 skip_clone: true
 
-depends_on:
+needs:
   - check-a
   - name: check-b
     optional: true

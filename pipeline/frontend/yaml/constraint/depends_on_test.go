@@ -23,26 +23,26 @@ import (
 )
 
 type StructDependsOn struct {
-	DependsOn DependsOn `yaml:"depends_on,omitempty"`
+	DependsOn DependsOn `yaml:"needs,omitempty"`
 }
 
 func TestDependsOnYaml(t *testing.T) {
 	t.Run("unmarshal string", func(t *testing.T) {
 		s := StructDependsOn{}
-		assert.NoError(t, yaml.Unmarshal([]byte(`{depends_on: lint}`), &s))
+		assert.NoError(t, yaml.Unmarshal([]byte(`{needs: lint}`), &s))
 		assert.Equal(t, DependsOn{{Name: "lint"}}, s.DependsOn)
 	})
 
 	t.Run("unmarshal string array", func(t *testing.T) {
 		s := StructDependsOn{}
-		assert.NoError(t, yaml.Unmarshal([]byte(`{depends_on: [lint, test]}`), &s))
+		assert.NoError(t, yaml.Unmarshal([]byte(`{needs: [lint, test]}`), &s))
 		assert.Equal(t, DependsOn{{Name: "lint"}, {Name: "test"}}, s.DependsOn)
 	})
 
 	t.Run("unmarshal object array", func(t *testing.T) {
 		s := StructDependsOn{}
 		assert.NoError(t, yaml.Unmarshal([]byte(`
-depends_on:
+needs:
   - name: lint
     optional: true
   - name: test
@@ -56,7 +56,7 @@ depends_on:
 	t.Run("unmarshal mixed array", func(t *testing.T) {
 		s := StructDependsOn{}
 		assert.NoError(t, yaml.Unmarshal([]byte(`
-depends_on:
+needs:
   - lint
   - name: test
     optional: true
@@ -69,7 +69,7 @@ depends_on:
 
 	t.Run("empty array unmarshals non-nil (signals step DAG mode with no edges)", func(t *testing.T) {
 		s := StructDependsOn{}
-		assert.NoError(t, yaml.Unmarshal([]byte(`{depends_on: []}`), &s))
+		assert.NoError(t, yaml.Unmarshal([]byte(`{needs: []}`), &s))
 		assert.NotNil(t, s.DependsOn, "present-but-empty must stay non-nil; the step compiler treats nil as sequential and non-nil as DAG")
 		assert.Empty(t, s.DependsOn)
 	})
@@ -82,7 +82,7 @@ depends_on:
 
 	t.Run("unmarshal object missing name", func(t *testing.T) {
 		s := StructDependsOn{}
-		err := yaml.Unmarshal([]byte(`{depends_on: [{optional: true}]}`), &s)
+		err := yaml.Unmarshal([]byte(`{needs: [{optional: true}]}`), &s)
 		assert.Error(t, err)
 	})
 }
@@ -92,14 +92,14 @@ func TestDependsOnMarshal(t *testing.T) {
 		s := StructDependsOn{DependsOn: DependsOn{{Name: "lint"}, {Name: "test"}}}
 		out, err := yaml.Marshal(s)
 		assert.NoError(t, err)
-		assert.Equal(t, "depends_on:\n    - lint\n    - test\n", string(out))
+		assert.Equal(t, "needs:\n    - lint\n    - test\n", string(out))
 	})
 
 	t.Run("single required marshals as string", func(t *testing.T) {
 		s := StructDependsOn{DependsOn: DependsOn{{Name: "lint"}}}
 		out, err := yaml.Marshal(s)
 		assert.NoError(t, err)
-		assert.Equal(t, "depends_on: lint\n", string(out))
+		assert.Equal(t, "needs: lint\n", string(out))
 	})
 
 	t.Run("with optional marshals as objects", func(t *testing.T) {
@@ -109,7 +109,7 @@ func TestDependsOnMarshal(t *testing.T) {
 		}}
 		out, err := yaml.Marshal(s)
 		assert.NoError(t, err)
-		assert.Equal(t, "depends_on:\n    - name: lint\n    - name: test\n      optional: true\n", string(out))
+		assert.Equal(t, "needs:\n    - name: lint\n    - name: test\n      optional: true\n", string(out))
 	})
 
 	t.Run("nil omitted", func(t *testing.T) {
@@ -123,7 +123,7 @@ func TestDependsOnMarshal(t *testing.T) {
 		s := StructDependsOn{DependsOn: DependsOn{}}
 		out, err := yaml.Marshal(s)
 		assert.NoError(t, err)
-		assert.Equal(t, "depends_on: []\n", string(out), "non-nil empty must serialize as []; omitting it would flip step execution from DAG to sequential on the next read")
+		assert.Equal(t, "needs: []\n", string(out), "non-nil empty must serialize as []; omitting it would flip step execution from DAG to sequential on the next read")
 	})
 }
 

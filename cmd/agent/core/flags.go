@@ -142,6 +142,11 @@ var flags = []cli.Flag{
 		Usage:   "backend to run pipelines on",
 		Value:   "auto-detect",
 	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("WOODPECKER_STORAGE_PATH"),
+		Name:    "storage-path",
+		Usage:   "directory shared with the server that holds workspace archives",
+	},
 	&cli.IntFlag{
 		Sources: cli.EnvVars("WOODPECKER_CONNECT_RETRY_COUNT"),
 		Name:    "connect-retry-count",

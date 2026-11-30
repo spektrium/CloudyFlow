@@ -20,7 +20,7 @@ steps:
     image: dummy
     commands:
       - echo deploying
-    depends_on:
+    needs:
       - build
       - name: lint
         optional: true

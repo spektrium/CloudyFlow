@@ -30,16 +30,15 @@ steps:
     image: tofu
     commands: [plan]
   approve:
-    manual:
-      approval: true
-      confirmation: Apply infrastructure changes?
+    approval:
+      message: Apply infrastructure changes?
       timeout: 24h
-    depends_on: [plan]
+    needs: [plan]
   apply:
     image: tofu
     commands: [apply]
-    manual: true
-    depends_on: [approve]
+    approval: true
+    needs: [approve]
     inputs:
       environment:
         type: select
@@ -68,7 +67,7 @@ steps:
 
 func TestParseWorkflowManual(t *testing.T) {
 	workflow, err := yaml.ParseString(`
-manual:
+approval:
   optional: true
 steps:
   lint:
@@ -87,7 +86,7 @@ steps:
   approve:
     image: alpine
     commands: [echo]
-    manual:
+    approval:
       blocking: true
       optional: true
 `)

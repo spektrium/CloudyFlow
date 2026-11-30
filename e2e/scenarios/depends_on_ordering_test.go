@@ -58,7 +58,7 @@ steps:
 var authServerTestsYAML = []byte(`
 skip_clone: true
 
-depends_on:
+needs:
   - Build Auth
 
 steps:
@@ -119,8 +119,8 @@ func TestWorkflowDependsOnOrdering(t *testing.T) {
 // The full chain from the issue body:
 //
 //	Build base          (no deps, runs first)
-//	  └─ Build Auth      (depends_on: [Build base])
-//	       └─ Auth server tests (depends_on: [Build Auth])
+//	  └─ Build Auth      (needs: [Build base])
+//	       └─ Auth server tests (needs: [Build Auth])
 //
 // Plus a fan-in edge case: "Lint" also depends only on "Build base" and runs
 // in parallel with "Build Auth", and "Auth server tests" additionally depends
@@ -146,7 +146,7 @@ steps:
 var chainBuildAuthYAML = []byte(`
 skip_clone: true
 
-depends_on:
+needs:
   - Build base
 
 steps:
@@ -161,7 +161,7 @@ steps:
 var chainLintYAML = []byte(`
 skip_clone: true
 
-depends_on:
+needs:
   - Build base
 
 steps:
@@ -176,7 +176,7 @@ steps:
 var chainAuthServerTestsYAML = []byte(`
 skip_clone: true
 
-depends_on:
+needs:
   - Build Auth
   - Lint
 

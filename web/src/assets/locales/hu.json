@@ -599,7 +599,6 @@
         "not_started": "Nem indult még el",
         "just_now": "Most éppen"
     },
-    "update_woodpecker": "Kérlek frissítsd a Woodpeckered {0}-ra",
     "org_level_secret": "szervezeti titkos változó",
     "login_to_cli": "Bejelentkezés a CLIbe",
     "login_to_cli_description": "Ha folytatod, be leszel jelentkeztetve a CLIbe.",

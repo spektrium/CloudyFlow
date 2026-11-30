@@ -590,7 +590,6 @@
     },
     "default": "standard",
     "running_version": "Du host Woodpecker {0} am Laufa",
-    "update_woodpecker": "Bitte update dei Woodpecker-Instanz auf {0}",
     "global_level_secret": "globales Secret",
     "org_level_secret": "Organisations-Secret",
     "login_to_cli": "Bei da CLI eilogga",

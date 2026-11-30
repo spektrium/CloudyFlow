@@ -46,9 +46,19 @@ type (
 
 	// Workflow defines the workflow execution details.
 	Workflow struct {
-		ID      string                `json:"id"`
-		Config  *backend_types.Config `json:"config"`
-		Timeout int64                 `json:"timeout"`
+		ID        string                `json:"id"`
+		Config    *backend_types.Config `json:"config"`
+		Timeout   int64                 `json:"timeout"`
+		Workspace *Workspace            `json:"workspace,omitempty"`
+	}
+
+	// Workspace tells the agent which archive to restore and which key to upload.
+	// The server generates the keys and the limits. The agent does not invent them.
+	Workspace struct {
+		RestoreKey string `json:"restore_key,omitempty"`
+		PublishKey string `json:"publish_key,omitempty"`
+		MaxFiles   int    `json:"max_files,omitempty"`
+		MaxBytes   int64  `json:"max_bytes,omitempty"`
 	}
 
 	Version struct {
