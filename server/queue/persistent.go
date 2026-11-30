@@ -19,7 +19,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 
 	"github.com/rs/zerolog/log"
 
@@ -54,7 +53,7 @@ func WithTaskStore(ctx context.Context, q Queue, s store.Store) Queue {
 // Task.ShouldRun() would vacuously let it run.
 func restoreDepStatus(s store.Store, task *model.Task) {
 	for _, dep := range task.Dependencies {
-		workflowID, err := strconv.ParseInt(dep, 10, 64)
+		workflowID, err := model.WorkflowIDFromTask(dep)
 		if err != nil {
 			log.Error().Err(err).Msgf("restore queue item: %s: invalid dependency id %s", task.ID, dep)
 			continue
@@ -167,7 +166,7 @@ func (q *persistentQueue) Poll(c context.Context, agentID int64, f func(*model.T
 		} else {
 			log.Debug().Msgf("pull queue item: %s: successfully assigned to agent in backup", task.ID)
 
-			workflowID, parseErr := strconv.ParseInt(task.ID, 10, 64)
+			workflowID, parseErr := model.WorkflowIDFromTask(task.ID)
 			if parseErr != nil {
 				log.Error().Err(parseErr).Msgf("pull queue item: %s: invalid workflow id", task.ID)
 				return task, err

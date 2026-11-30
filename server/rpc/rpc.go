@@ -155,7 +155,7 @@ func (s *RPC) Extend(c context.Context, workflowID string) error {
 
 // Update let agent updates the step state at the server.
 func (s *RPC) Update(c context.Context, strWorkflowID string, state rpc.StepState) error {
-	workflowID, err := strconv.ParseInt(strWorkflowID, 10, 64)
+	workflowID, err := model.WorkflowIDFromTask(strWorkflowID)
 	if err != nil {
 		return err
 	}
@@ -247,7 +247,7 @@ func (s *RPC) Update(c context.Context, strWorkflowID string, state rpc.StepStat
 
 // Init signals the workflow is initialized.
 func (s *RPC) Init(c context.Context, strWorkflowID string, state rpc.WorkflowState) error {
-	workflowID, err := strconv.ParseInt(strWorkflowID, 10, 64)
+	workflowID, err := model.WorkflowIDFromTask(strWorkflowID)
 	if err != nil {
 		return err
 	}
@@ -315,7 +315,7 @@ func (s *RPC) Init(c context.Context, strWorkflowID string, state rpc.WorkflowSt
 
 // Done marks the workflow with the given ID as stopped.
 func (s *RPC) Done(c context.Context, strWorkflowID string, state rpc.WorkflowState) error {
-	workflowID, err := strconv.ParseInt(strWorkflowID, 10, 64)
+	workflowID, err := model.WorkflowIDFromTask(strWorkflowID)
 	if err != nil {
 		return err
 	}
@@ -370,6 +370,12 @@ func (s *RPC) Done(c context.Context, strWorkflowID string, state rpc.WorkflowSt
 
 	logger.Debug().Msgf("workflow state in store: %#v", workflow)
 	logger.Debug().Msgf("gRPC Done with state: %#v", state)
+
+	if stop, err := s.settleOpenSegment(c, strWorkflowID, workflow, currentPipeline, repo, agent, &state); err != nil {
+		return err
+	} else if stop {
+		return nil
+	}
 
 	// Complete any still-running children (e.g. service containers) before
 	// computing the workflow status, so their final state is reflected.

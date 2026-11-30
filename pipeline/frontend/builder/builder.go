@@ -33,6 +33,7 @@ import (
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/compiler"
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/linter"
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/matrix"
+	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/segments"
 	yaml_types "go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/types"
 )
 
@@ -147,9 +148,15 @@ func (b *PipelineBuilder) genItemForWorkflow(workflow *Workflow, axis matrix.Axi
 		return nil, compilerError(err, workflow.Name)
 	}
 
+	plan, err := segments.FromWorkflow(parsed)
+	if err != nil {
+		return nil, compilerError(err, workflow.Name)
+	}
+	cut := hasManualBoundary(plan)
+
 	// lint pipeline
 	if !b.ListOnly {
-		errorsAndWarnings = multierr.Append(errorsAndWarnings, linter.New(
+		lintOptions := []linter.Option{
 			linter.WithTrusted(linter.TrustedConfiguration{
 				Network:  b.RepoTrusted.Network,
 				Volumes:  b.RepoTrusted.Volumes,
@@ -157,7 +164,13 @@ func (b *PipelineBuilder) genItemForWorkflow(workflow *Workflow, axis matrix.Axi
 			}),
 			linter.PrivilegedPlugins(b.PrivilegedPlugins),
 			linter.WithTrustedClonePlugins(b.TrustedClonePlugins),
-		).Lint([]*linter.WorkflowConfig{{
+		}
+		// The shape is accepted only because steps past the boundary are removed
+		// before compilation. The compiler still rejects a manual step that remains.
+		if cut {
+			lintOptions = append(lintOptions, linter.WithManualExecution(true))
+		}
+		errorsAndWarnings = multierr.Append(errorsAndWarnings, linter.New(lintOptions...).Lint([]*linter.WorkflowConfig{{
 			Workflow:  parsed,
 			File:      workflow.Name,
 			RawConfig: data,
@@ -186,13 +199,20 @@ func (b *PipelineBuilder) genItemForWorkflow(workflow *Workflow, axis matrix.Axi
 
 	var ir *backend_types.Config
 	if !b.ListOnly {
-		ir, err = b.toInternalRepresentation(parsed, axis, workflowMetadata, workflow.ID)
-		if err != nil {
-			return nil, multierr.Append(errorsAndWarnings, compilerError(err, workflow.Name))
+		toCompile := parsed
+		if cut {
+			toCompile = workflowWithoutUnreadySteps(parsed, plan)
 		}
-
-		if len(ir.Stages) == 0 {
-			return nil, nil
+		if cut && !hasReadySteps(plan) {
+			ir = &backend_types.Config{}
+		} else {
+			ir, err = b.toInternalRepresentation(toCompile, axis, workflowMetadata, workflow.ID)
+			if err != nil {
+				return nil, multierr.Append(errorsAndWarnings, compilerError(err, workflow.Name))
+			}
+			if len(ir.Stages) == 0 && !cut {
+				return nil, nil
+			}
 		}
 	}
 
@@ -205,6 +225,13 @@ func (b *PipelineBuilder) genItemForWorkflow(workflow *Workflow, axis matrix.Axi
 		ConcurrencyGroup: parsed.Concurrency.Group,
 		// TODO: remove in next major.
 		RunsOn: parsed.RunsOn, //nolint:staticcheck
+	}
+	if cut && !b.ListOnly {
+		item.Segments = segmentPlans(plan)
+		item.StepDepends = stepDepends(parsed)
+		if item.Config == nil {
+			item.Config = &backend_types.Config{}
+		}
 	}
 	if len(item.Labels) == 0 {
 		item.Labels = make(map[string]string, len(b.DefaultLabels))

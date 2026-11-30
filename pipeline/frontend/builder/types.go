@@ -21,6 +21,20 @@ import (
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/constraint"
 )
 
+// Segment is one slice of a workflow. It is set only when the file has a manual boundary.
+type Segment struct {
+	ID         int64
+	Position   int
+	Kind       string
+	StepNames  []string
+	DependsOn  []int
+	Blocking   bool
+	Optional   bool
+	NeedsAgent bool
+	Ready      bool
+	Attempt    int
+}
+
 type Item struct {
 	Workflow         *Workflow
 	Labels           map[string]string
@@ -29,6 +43,8 @@ type Item struct {
 	ConcurrencyLimit int
 	ConcurrencyGroup string
 	Config           *backend_types.Config
+	Segments         []Segment
+	StepDepends      map[string][]string
 }
 
 type Workflow struct {

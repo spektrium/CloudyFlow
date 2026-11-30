@@ -17,7 +17,6 @@ package rpc
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"time"
 
 	"github.com/rs/zerolog/log"
@@ -30,7 +29,7 @@ import (
 const logStreamDelayAllowed = 5 * time.Minute
 
 func (s *RPC) checkAgentPermissionByWorkflow(_ context.Context, agent *model.Agent, strWorkflowID string, p *model.Pipeline, repo *model.Repo) error {
-	workflowID, err := strconv.ParseInt(strWorkflowID, 10, 64)
+	workflowID, err := model.WorkflowIDFromTask(strWorkflowID)
 	if err != nil {
 		return err
 	}
@@ -71,7 +70,7 @@ func (s *RPC) checkAgentPermissionByWorkflow(_ context.Context, agent *model.Age
 }
 
 func (s *RPC) lockAgentToWorkflow(_ context.Context, agent *model.Agent, strWorkflowID string) error {
-	workflowID, err := strconv.ParseInt(strWorkflowID, 10, 64)
+	workflowID, err := model.WorkflowIDFromTask(strWorkflowID)
 	if err != nil {
 		return err
 	}

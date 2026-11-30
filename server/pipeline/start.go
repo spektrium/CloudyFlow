@@ -40,6 +40,10 @@ func start(ctx context.Context, forge forge.Forge, store store.Store, activePipe
 		return nil, fmt.Errorf("failed to load org %d of repo %s: %w", repo.OrgID, repo.FullName, err)
 	}
 
+	if err := persistSegments(store, activePipeline, pipelineItems); err != nil {
+		return nil, fmt.Errorf("persist workflow segments: %w", err)
+	}
+
 	tasks, err := pipelineTasks(repo, org, activePipeline, pipelineItems)
 	if err != nil {
 		return nil, err

@@ -58,9 +58,31 @@ func Cancel(ctx context.Context, _forge forge.Forge, store store.Store, repo *mo
 		}
 	}
 
-	// Then cancel/evict the running and pending workflows from the queue
+	segments, err := store.SegmentListByPipeline(pipeline.ID)
+	if err != nil {
+		return err
+	}
+	segmentTasks := map[int64][]string{}
+	for _, segment := range segments {
+		if segment.State == model.SegmentStateQueued || segment.State == model.SegmentStateRunning {
+			segmentTasks[segment.WorkflowID] = append(segmentTasks[segment.WorkflowID], model.SegmentTaskID(segment.WorkflowID, segment.ID, segment.Attempt))
+		}
+		if segmentOpen(segment.State) {
+			segment.State = model.SegmentStateCanceled
+			if err := store.SegmentUpdate(segment); err != nil {
+				log.Error().Err(err).Msgf("cannot cancel segment %d", segment.ID)
+			}
+		}
+	}
+
+	// Then cancel/evict the running and pending workflows from the queue.
+	// A segmented workflow is queued under its segment task id, not the workflow id.
 	var workflowsToCancel []string
 	for _, w := range workflows {
+		if ids := segmentTasks[w.ID]; len(ids) > 0 {
+			workflowsToCancel = append(workflowsToCancel, ids...)
+			continue
+		}
 		if w.State == model.StatusRunning || w.State == model.StatusPending {
 			workflowsToCancel = append(workflowsToCancel, fmt.Sprint(w.ID))
 		}

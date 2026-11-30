@@ -86,6 +86,12 @@ func NewMemoryQueue(ctx context.Context, taskTimeout time.Duration) Queue {
 func (q *fifo) PushAtOnce(_ context.Context, tasks []*model.Task) error {
 	q.Lock()
 	for _, task := range tasks {
+		if _, exists := q.running[task.ID]; exists {
+			continue
+		}
+		if taskAlreadyPending(q, task.ID) {
+			continue
+		}
 		if task.AgentID != 0 {
 			q.running[task.ID] = &entry{
 				item:     task,
@@ -98,6 +104,16 @@ func (q *fifo) PushAtOnce(_ context.Context, tasks []*model.Task) error {
 	}
 	q.Unlock()
 	return nil
+}
+
+func taskAlreadyPending(q *fifo, id string) bool {
+	for element := q.pending.Front(); element != nil; element = element.Next() {
+		task, ok := element.Value.(*model.Task)
+		if ok && task.ID == id {
+			return true
+		}
+	}
+	return false
 }
 
 // Poll retrieves and removes a task head of this queue.

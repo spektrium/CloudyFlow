@@ -349,6 +349,7 @@ func TestCancelPipeline(t *testing.T) {
 		mockForge := forge_mocks.NewMockForge(t)
 		mockStore := store_mocks.NewMockStore(t)
 		mockStore.On("WorkflowGetTree", mock.Anything).Return([]*model.Workflow{}, nil)
+		mockStore.On("SegmentListByPipeline", runningPipeline.ID).Return([]*model.WorkflowSegment{}, nil)
 		mockStore.On("UpdatePipeline", mock.Anything).Return(nil)
 
 		mockManager := manager_mocks.NewMockManager(t)

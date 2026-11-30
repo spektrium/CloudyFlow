@@ -29,6 +29,15 @@ import (
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
 )
 
+func TestPushAtOnceKeepsOneCopyOfTheSameAttempt(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	q := NewMemoryQueue(ctx, time.Second).(*fifo)
+	task := &model.Task{ID: "9:3:1"}
+	require.NoError(t, q.PushAtOnce(ctx, []*model.Task{task, {ID: task.ID}}))
+	assert.Equal(t, 1, q.pending.Len())
+}
+
 var (
 	filterFnTrue = func(*model.Task) (bool, int) { return true, 1 }
 	genDummyTask = func() *model.Task {

@@ -33,7 +33,8 @@ const (
 )
 
 // refuseUnexecutedManual stops a parsed manual boundary from becoming a normal
-// container. Segment execution is not wired into the compiler yet.
+// container. The builder removes steps that are not ready before Compile.
+// A manual step that still reaches this function is rejected.
 func refuseUnexecutedManual(conf *yaml_types.Workflow) error {
 	if conf.Manual.Enabled {
 		return errors.New("manual workflow is not executed yet and would run immediately")

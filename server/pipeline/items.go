@@ -289,21 +289,48 @@ func workflowsFromPipelineBuilder(pipeline *model.Pipeline, pipelineItems []*bui
 		}
 
 		// gather all workflow steps through stages as flat list
-		for _, stage := range item.Config.Stages {
-			for _, step := range stage.Steps {
+		seen := map[string]struct{}{}
+		if item.Config != nil {
+			for _, stage := range item.Config.Stages {
+				for _, step := range stage.Steps {
+					pidSequence++
+					step := &model.Step{
+						Name:       step.Name,
+						UUID:       step.UUID,
+						PipelineID: pipeline.ID,
+						PID:        pidSequence,
+						PPID:       item.Workflow.PID,
+						State:      model.StatusPending,
+						Failure:    step.Failure,
+						Type:       model.StepType(step.Type),
+						DependsOn:  step.DependsOn,
+					}
+
+					if pipeline.Status == model.StatusBlocked {
+						step.State = model.StatusBlocked
+					}
+					seen[step.Name] = struct{}{}
+					workflow.Children = append(workflow.Children, step)
+				}
+			}
+		}
+		// Steps past a manual boundary are not in the agent config. They stay
+		// pending so the workflow is not treated as finished when the prefix ends.
+		for _, segment := range item.Segments {
+			for _, name := range segment.StepNames {
+				if _, ok := seen[name]; ok {
+					continue
+				}
+				seen[name] = struct{}{}
 				pidSequence++
 				step := &model.Step{
-					Name:       step.Name,
-					UUID:       step.UUID,
+					Name:       name,
 					PipelineID: pipeline.ID,
 					PID:        pidSequence,
 					PPID:       item.Workflow.PID,
 					State:      model.StatusPending,
-					Failure:    step.Failure,
-					Type:       model.StepType(step.Type),
-					DependsOn:  step.DependsOn,
+					DependsOn:  item.StepDepends[name],
 				}
-
 				if pipeline.Status == model.StatusBlocked {
 					step.State = model.StatusBlocked
 				}

@@ -43,6 +43,7 @@ func TestCancelMarksPendingStepsBeforeEvictingWorkflows(t *testing.T) {
 
 	s := store_mocks.NewMockStore(t)
 	s.EXPECT().WorkflowGetTree(mock.Anything).Return([]*model.Workflow{workflow}, nil).Twice()
+	s.On("SegmentListByPipeline", running.ID).Return([]*model.WorkflowSegment{}, nil)
 	pendingCanceled := s.EXPECT().StepUpdate(mock.MatchedBy(func(step *model.Step) bool {
 		return step.ID == 4 && step.State == model.StatusCanceled
 	})).Return(nil).Once()
@@ -107,6 +108,7 @@ func TestCancelSendsStatusOfWorkflowsThatDidNotStart(t *testing.T) {
 
 			s := store_mocks.NewMockStore(t)
 			s.EXPECT().WorkflowGetTree(mock.Anything).Return(tt.workflows, nil).Twice()
+			s.On("SegmentListByPipeline", pipeline.ID).Return([]*model.WorkflowSegment{}, nil)
 			for id, state := range tt.finished {
 				s.EXPECT().StepUpdate(mock.MatchedBy(func(step *model.Step) bool {
 					return step.ID == id && step.State == state
@@ -166,6 +168,7 @@ func TestCancelPreviousPipelinesOrdering(t *testing.T) {
 				// Both handlers can read the same active list before either cancellation is stored.
 				s.EXPECT().GetActivePipelineList(repo).Return([]*model.Pipeline{older, newer, &otherContext, &otherEvent}, nil).Twice()
 				s.EXPECT().WorkflowGetTree(mock.Anything).Return([]*model.Workflow{}, nil)
+				s.On("SegmentListByPipeline", mock.Anything).Return([]*model.WorkflowSegment{}, nil)
 				scheduler.EXPECT().CancelWorkflows(mock.Anything, mock.Anything).Return(nil)
 				scheduler.EXPECT().PublishPipelineEvent(mock.Anything, repo, mock.Anything).Return(nil)
 				var canceled []*model.Pipeline

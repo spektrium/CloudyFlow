@@ -1638,3 +1638,82 @@ func TestSelectedWorkflowInvalidConfig(t *testing.T) {
 		})
 	}
 }
+
+func TestManualWorkflowCompilesOnlyTheReadyPrefix(t *testing.T) {
+	t.Parallel()
+
+	m := &testMetadata{pipelineEvent: "push"}
+	b := PipelineBuilder{
+		GetWorkflowMetadata: m.GetWorkflowMetadata,
+		RepoTrusted:         &metadata.TrustedConfiguration{},
+		Yamls: []*YamlFile{{
+			Name: ".woodpecker.yaml",
+			Data: []byte(`
+when:
+  event: push
+skip_clone: true
+steps:
+  - name: lint
+    image: scratch
+  - name: approve
+    image: scratch
+    manual: true
+  - name: deploy
+    image: scratch
+`),
+		}},
+	}
+
+	items, err := b.Build()
+	require.NoError(t, err)
+	require.Len(t, items, 1)
+	require.Len(t, items[0].Segments, 3)
+	assert.True(t, items[0].Segments[0].Ready)
+	assert.False(t, items[0].Segments[1].Ready)
+	assert.False(t, items[0].Segments[2].Ready)
+
+	names := make([]string, 0)
+	for _, stage := range items[0].Config.Stages {
+		for _, step := range stage.Steps {
+			names = append(names, step.Name)
+		}
+	}
+	assert.Contains(t, names, "lint")
+	assert.NotContains(t, names, "approve")
+	assert.NotContains(t, names, "deploy")
+}
+
+func TestWorkflowWithoutManualHasNoSegmentPlan(t *testing.T) {
+	t.Parallel()
+
+	m := &testMetadata{pipelineEvent: "push"}
+	b := PipelineBuilder{
+		GetWorkflowMetadata: m.GetWorkflowMetadata,
+		RepoTrusted:         &metadata.TrustedConfiguration{},
+		Yamls: []*YamlFile{{
+			Name: ".woodpecker.yaml",
+			Data: []byte(`
+when:
+  event: push
+skip_clone: true
+steps:
+  - name: lint
+    image: scratch
+  - name: test
+    image: scratch
+`),
+		}},
+	}
+
+	items, err := b.Build()
+	require.NoError(t, err)
+	require.Len(t, items, 1)
+	assert.Empty(t, items[0].Segments)
+	names := make([]string, 0)
+	for _, stage := range items[0].Config.Stages {
+		for _, step := range stage.Steps {
+			names = append(names, step.Name)
+		}
+	}
+	assert.Equal(t, []string{"lint", "test"}, names)
+}
