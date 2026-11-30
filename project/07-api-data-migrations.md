@@ -26,11 +26,11 @@
 
 ## Сегменты и play
 
-Маршруты пакета P2.6. Кнопка в интерфейсе появляется в P2.7.
+Маршруты пакета P2.6. Кнопка play и skip — на странице пайплайна, пакет P2.7.
 
 | Метод и путь | Кто | Поведение |
 |---|---|---|
-| `GET /api/repos/:repo_id/pipelines/:number/segments` | pull | Список сегментов этого pipeline. Поля: id, workflow, index, kind (`auto`, `manual`, `approval`), state, blocking, optional, protected, reason, attempt, started, finished. Secret input не входит |
+| `GET /api/repos/:repo_id/pipelines/:number/segments` | pull | Список сегментов этого pipeline. Поля: id, workflow, index, kind (`auto`, `manual`, `approval`), state, blocking, optional, protected, reason, attempt, started, finished, message, timeout_at, step_names, схема inputs. Secret input не входит |
 | `POST .../segments/:segment_id/play` | push, для `protected` — admin | Из `waiting` создаёт одну попытку. Approval без агента сразу завершает сегмент |
 | `POST .../segments/:segment_id/skip` | те же права | Только `optional: true` |
 | `POST .../segments/:segment_id/cancel` | push | Ожидание или выполняемая попытка этого сегмента |
