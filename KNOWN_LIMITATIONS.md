@@ -7,7 +7,7 @@
 ## Выполнение
 
 - Агент выполняет workflow целиком. Step внутри workflow делят один workspace и не ставятся в очередь по отдельности.
-- Ручной step, approval без контейнера, delayed и scheduled step в YAML не разбираются. Событие `manual` в Woodpecker — это ручной запуск всего пайплайна или выбранного workflow, а не пауза на step.
+- YAML `manual` и `inputs` разбираются, но lint и компилятор отклоняют запуск, пока очередь не режет workflow на сегменты. Таблицы сегментов есть, строки `waiting` после рестарта читаются и в очередь не кладутся. Delayed и scheduled step по-прежнему не разбираются. Событие `manual` в Woodpecker — это ручной запуск всего пайплайна или выбранного workflow, а не пауза на step.
 - `blocked` / `declined` относятся к protected pipeline (подтверждение мейнтейнера), а не к manual job.
 - Restart создаёт новый pipeline с `parent` и может заново запросить конфиг у config extension. История старого pipeline не перезаписывается.
 - Очередь — in-memory (`server/queue`, backend `memory`) с опциональным снимком задач в БД. Отдельных Redis/Kafka нет и не требуется для базовой установки.

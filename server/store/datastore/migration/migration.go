@@ -62,6 +62,7 @@ var migrationTasks = []*xormigrate.Migration{
 	&drop024MigrationArtifacts,
 	&removeSQLiteLegacyInlineUnique,
 	&addAgentTokenHash,
+	&addWorkflowSegments,
 }
 
 var allBeans = []any{
@@ -83,6 +84,9 @@ var allBeans = []any{
 	new(model.Forge),
 	new(model.Workflow),
 	new(model.Org),
+	new(model.WorkflowSegment),
+	new(model.SegmentAttempt),
+	new(model.ManualDecision),
 }
 
 // TODO: make xormigrate context aware

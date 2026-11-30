@@ -6780,3 +6780,65 @@ func (_c *MockStore_WorkflowsReplace_Call) RunAndReturn(run func(pipeline *model
 	_c.Call.Return(run)
 	return _c
 }
+
+func (_mock *MockStore) SegmentCreate(segment *model.WorkflowSegment) error {
+	ret := _mock.Called(segment)
+	if len(ret) == 0 {
+		panic("no return value specified for SegmentCreate")
+	}
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(*model.WorkflowSegment) error); ok {
+		r0 = returnFunc(segment)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+func (_mock *MockStore) SegmentListByPipeline(pipelineID int64) ([]*model.WorkflowSegment, error) {
+	ret := _mock.Called(pipelineID)
+	if len(ret) == 0 {
+		panic("no return value specified for SegmentListByPipeline")
+	}
+	var r0 []*model.WorkflowSegment
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(int64) ([]*model.WorkflowSegment, error)); ok {
+		return returnFunc(pipelineID)
+	}
+	if ret.Get(0) != nil {
+		r0 = ret.Get(0).([]*model.WorkflowSegment)
+	}
+	r1 = ret.Error(1)
+	return r0, r1
+}
+
+func (_mock *MockStore) SegmentListByState(state model.SegmentState) ([]*model.WorkflowSegment, error) {
+	ret := _mock.Called(state)
+	if len(ret) == 0 {
+		panic("no return value specified for SegmentListByState")
+	}
+	var r0 []*model.WorkflowSegment
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(model.SegmentState) ([]*model.WorkflowSegment, error)); ok {
+		return returnFunc(state)
+	}
+	if ret.Get(0) != nil {
+		r0 = ret.Get(0).([]*model.WorkflowSegment)
+	}
+	r1 = ret.Error(1)
+	return r0, r1
+}
+
+func (_mock *MockStore) SegmentUpdate(segment *model.WorkflowSegment) error {
+	ret := _mock.Called(segment)
+	if len(ret) == 0 {
+		panic("no return value specified for SegmentUpdate")
+	}
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(*model.WorkflowSegment) error); ok {
+		r0 = returnFunc(segment)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}

@@ -185,6 +185,12 @@ type Store interface {
 	AgentDelete(*model.Agent) error
 	AgentListForOrg(orgID int64, opt *model.ListOptionsWithAll) ([]*model.Agent, error)
 
+	// Segments
+	SegmentCreate(*model.WorkflowSegment) error
+	SegmentListByPipeline(pipelineID int64) ([]*model.WorkflowSegment, error)
+	SegmentListByState(state model.SegmentState) ([]*model.WorkflowSegment, error)
+	SegmentUpdate(*model.WorkflowSegment) error
+
 	// Workflow
 	WorkflowGetTree(*model.Pipeline) ([]*model.Workflow, error)
 	WorkflowsCreate([]*model.Workflow) error

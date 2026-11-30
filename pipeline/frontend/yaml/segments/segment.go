@@ -56,9 +56,12 @@ type Segment struct {
 	Position   int
 	Kind       Kind
 	StepNames  []string
+	DependsOn  []int
 	Blocking   bool
 	Optional   bool
 	NeedsAgent bool
+	// Ready is true only for an automatic segment that can be queued immediately.
+	Ready bool
 }
 
 // Error is a configuration problem found before any segment is returned.
@@ -106,6 +109,12 @@ func SplitWorkflow(workflowManual *Manual, steps []Step) ([]Segment, error) {
 	gate.Position = 0
 	for i := range body {
 		body[i].Position = i + 1
+		body[i].Ready = false
+		shifted := make([]int, 0, len(body[i].DependsOn)+1)
+		for _, dep := range body[i].DependsOn {
+			shifted = append(shifted, dep+1)
+		}
+		body[i].DependsOn = append(shifted, 0)
 	}
 	return append([]Segment{gate}, body...), nil
 }
@@ -281,6 +290,10 @@ func splitPrepared(steps []preparedStep) ([]Segment, error) {
 	}
 
 	sorted := topoGroups(order, groups)
+	positionOf := make(map[string]int, len(sorted))
+	for i, id := range sorted {
+		positionOf[id] = i
+	}
 	result := make([]Segment, 0, len(sorted))
 	for _, id := range sorted {
 		item := groups[id]
@@ -299,7 +312,14 @@ func splitPrepared(steps []preparedStep) ([]Segment, error) {
 				NeedsAgent: len(names) > 0,
 			}
 		}
+		for dep := range item.deps {
+			if pos, ok := positionOf[dep]; ok {
+				segment.DependsOn = append(segment.DependsOn, pos)
+			}
+		}
+		slices.Sort(segment.DependsOn)
 		segment.Position = len(result)
+		segment.Ready = segment.Kind == KindAuto && segment.NeedsAgent && len(segment.DependsOn) == 0
 		result = append(result, segment)
 	}
 	return result, nil

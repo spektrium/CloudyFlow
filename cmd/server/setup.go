@@ -94,6 +94,14 @@ func setupStore(ctx context.Context, c *cli.Command) (store.Store, error) {
 		return nil, fmt.Errorf("could not migrate datastore: %w", err)
 	}
 
+	waiting, err := store.SegmentListByState(model.SegmentStateWaiting)
+	if err != nil {
+		return nil, fmt.Errorf("could not load waiting segments: %w", err)
+	}
+	if kept := model.WaitingSegments(waiting); len(kept) > 0 {
+		log.Info().Int("segments", len(kept)).Msg("restored waiting manual segments without queueing them")
+	}
+
 	return store, nil
 }
 

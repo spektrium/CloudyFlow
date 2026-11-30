@@ -74,9 +74,31 @@ go test ./pipeline/frontend/yaml/types/ ./pipeline/frontend/yaml/linter/ ./pipel
 
 Все перечисленные пакеты прошли.
 
+### Таблицы сегментов, пакет P2.3
+
+Статус: Tested на sqlite. MySQL и Postgres в этом окружении не поднимались.
+
+Миграция `034`, id `add-workflow-segments`, добавляет `workflow_segments`, `segment_attempts` и `manual_decisions`. Уникальность `(pipeline_id, workflow_id, position)` и `(segment_id, number)`. Колонка `depends_on` хранит позиции сегментов, которые должны завершиться раньше. Пустой `idempotency_key` уникальным индексом не закрыт: в SQLite пустая строка тоже занимает значение, и второй сегмент без ключа не записался бы. Непустой ключ проверяет приложение в P2.6.
+
+На старте сервер читает сегменты в состоянии `waiting` и пишет в лог, сколько их осталось. `model.WaitingSegments` только отбирает эти строки. Задачу очереди функция не создаёт.
+
+Прогон:
+
+```text
+go test ./server/model/ -run TestWaitingSegmentsKeepsOnlyWaitingRows
+ok  go.woodpecker-ci.org/woodpecker/v3/server/model
+
+docker run --rm -v <репозиторий>:/src -w /src -e CGO_ENABLED=1 golang:1.27 go test -count=1 ./server/store/datastore/migration/ -run TestAddWorkflowSegments
+ok  go.woodpecker-ci.org/woodpecker/v3/server/store/datastore/migration
+```
+
+На хосте без gcc тот же тест миграции падает: `mattn/go-sqlite3` собран с `CGO_ENABLED=0`. `go build ./cmd/server/ ./server/store/datastore/` проходит. `go test -count=0 ./server/store/mocks/` собирает mock, который закрывает интерфейс `store.Store`.
+
+Очередь по-прежнему ставит одну задачу на workflow. Компилятор по-прежнему отклоняет включённый manual.
+
 ### Документы
 
-Эта папка `project/` — источник правды. В ней требования, план пакетов, нарезка сегментов, API и миграции с 034, разбор пяти эталонных снимков в `project/screenshots/`, ограничения и двадцать сценариев приёмки. Короткие файлы в корне и `docs/architecture/` указывают сюда. Примеры YAML с `manual` и `artifacts` в `project/examples/` не лежат: парсер эти поля ещё не принимает.
+Эта папка `project/` — источник правды. В ней требования, план пакетов, нарезка сегментов, API и миграции с 034, разбор пяти эталонных снимков в `project/screenshots/`, ограничения и двадцать сценариев приёмки. Короткие файлы в корне и `docs/architecture/` указывают сюда. Примеры YAML с `manual` и `artifacts` в `project/examples/` не лежат: manual разбирается, но не исполняется, а `artifacts` парсер ещё не принимает.
 
 ## Не сделано
 
@@ -94,7 +116,7 @@ go test ./pipeline/frontend/yaml/types/ ./pipeline/frontend/yaml/linter/ ./pipel
 - Колонка графа называется «Этап N», потому что stage в базе нет.
 - Рёбра между карточками рисуются по `depends_on`. Подсветка выбранного шага и шкала времени есть. Виртуализация очень большого лога всё ещё не сделана.
 - Обзор не обновляется сам, пока ленту не перезагрузят. SSE на обзор ещё не подключён.
-- `go` нет в системном `PATH`. Сегменты и компилятор прогнаны Go 1.27.0 из `%LOCALAPPDATA%\go-sdk`. Остальные пакеты сервера в этом спринте не гонялись.
+- `go` нет в системном `PATH`. Сегменты, компилятор и модель прогнаны Go 1.27.0 из `%LOCALAPPDATA%\go-sdk`. Тест миграции 034 на sqlite прогнан в контейнере `golang:1.27` с `CGO_ENABLED=1`. MySQL и Postgres не проверялись.
 - Docker-образ сервера не собирался: Dockerfile ждёт готовый бинарник.
 
 ## Как обновлять этот файл

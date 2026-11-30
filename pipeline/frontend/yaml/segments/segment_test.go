@@ -69,6 +69,11 @@ func TestSplitInfrastructurePipeline(t *testing.T) {
 	assert.False(t, got[1].NeedsAgent)
 	assert.True(t, got[2].NeedsAgent)
 	assert.NotContains(t, got[0].StepNames, "tofu apply")
+	assert.True(t, got[0].Ready)
+	assert.False(t, got[1].Ready)
+	assert.False(t, got[2].Ready)
+	assert.Equal(t, []int{0}, got[1].DependsOn)
+	assert.Equal(t, []int{1}, got[2].DependsOn)
 }
 
 func TestSplitKeepsAnIndependentBranchInTheFirstSegment(t *testing.T) {

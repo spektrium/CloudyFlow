@@ -16,6 +16,7 @@
 | Restart, cancel, approve/decline protected pipeline | Уже было | `PipelineWrapper.vue`, `Pipeline.vue` |
 | Старый список шагов | Сохранён переключателем «Список шагов» | `Pipeline.vue` |
 | Разбор `manual` и `inputs`, отказ запускать их как обычный шаг | Tested | `pipeline/frontend/yaml/types/manual.go`, lint и compiler. Очередь сегментов ещё не режет задачу |
+| Таблицы сегментов и восстановление `waiting` без повторной постановки в очередь | Tested | миграция `034` `add-workflow-segments`. Sqlite в контейнере с CGO. MySQL и Postgres не проверялись |
 | Артефакты, кеш, environments, RBAC, audit | Not started | `KNOWN_LIMITATIONS.md` |
 | Счётчики на обзоре | Implemented, только по ленте `GET` pipeline feed | не all-time аналитика |
 
