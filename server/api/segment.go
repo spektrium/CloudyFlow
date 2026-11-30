@@ -48,6 +48,7 @@ type segmentResponse struct {
 	Finished  int64                `json:"finished,omitempty"`
 	TimeoutAt int64                `json:"timeout_at,omitempty"`
 	Message   string               `json:"message,omitempty"`
+	StepNames []string             `json:"step_names,omitempty"`
 	Inputs    []model.SegmentInput `json:"inputs,omitempty"`
 }
 
@@ -251,6 +252,7 @@ func segmentView(row *model.WorkflowSegment) segmentResponse {
 		Finished:  row.Finished,
 		TimeoutAt: row.TimeoutAt,
 		Message:   row.Message,
+		StepNames: row.StepNames,
 		Inputs:    row.Inputs,
 	}
 }

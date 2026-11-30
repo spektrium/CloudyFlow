@@ -40,13 +40,19 @@ export default class ApiClient {
     this.csrf = csrf;
   }
 
-  private async _request(method: string, path: string, data?: unknown): Promise<unknown> {
+  private async _request(
+    method: string,
+    path: string,
+    data?: unknown,
+    headers?: Record<string, string>,
+  ): Promise<unknown> {
     const res = await fetch(`${this.server}${path}`, {
       method,
       headers: {
         ...(method !== 'GET' && this.csrf !== null ? { 'X-CSRF-TOKEN': this.csrf } : {}),
         ...(this.token !== null ? { Authorization: `Bearer ${this.token}` } : {}),
         ...(data !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...headers,
       },
       body: data !== undefined ? JSON.stringify(data) : undefined,
     });
@@ -79,8 +85,8 @@ export default class ApiClient {
     return this._request('GET', path);
   }
 
-  async _post(path: string, data?: unknown) {
-    return this._request('POST', path, data);
+  async _post(path: string, data?: unknown, headers?: Record<string, string>) {
+    return this._request('POST', path, data, headers);
   }
 
   async _patch(path: string, data?: unknown) {

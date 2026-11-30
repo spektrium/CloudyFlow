@@ -21,6 +21,17 @@
       </button>
     </div>
 
+    <PipelineWaiting
+      :segments="segments"
+      :loading="segmentsLoading"
+      :failed="segmentsFailed"
+      :push="repoPermissions!.push"
+      :admin="repoPermissions!.admin"
+      :play="playSegment"
+      :skip="skipSegment"
+      @reload="loadSegments"
+    />
+
     <template v-if="view === 'graph'">
       <div
         v-if="pipeline!.status === 'blocked'"
@@ -182,7 +193,7 @@
 
 <script lang="ts" setup>
 import { useStorage } from '@vueuse/core';
-import { computed, toRef } from 'vue';
+import { computed, ref, toRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -195,6 +206,7 @@ import PipelineJobsTable from '~/components/repo/pipeline/PipelineJobsTable.vue'
 import PipelineLog from '~/components/repo/pipeline/PipelineLog.vue';
 import PipelineStatusIcon from '~/components/repo/pipeline/PipelineStatusIcon.vue';
 import PipelineStepList from '~/components/repo/pipeline/PipelineStepList.vue';
+import PipelineWaiting from '~/components/repo/pipeline/PipelineWaiting.vue';
 import useApiClient from '~/compositions/useApiClient';
 import { useAsyncAction } from '~/compositions/useAsyncAction';
 import { requiredInject } from '~/compositions/useInjectProvide';
@@ -203,6 +215,7 @@ import usePipeline from '~/compositions/usePipeline';
 import { usePipelineStatusLabel } from '~/compositions/usePipelineStatusLabel';
 import { useWPTitle } from '~/compositions/useWPTitle';
 import type { PipelineStep } from '~/lib/api/types';
+import type { PipelineSegment } from '~/lib/segmentPlay';
 import { layoutPipeline, stageGroups } from '~/lib/pipelineGraph';
 import { anyStepStarted, pipelineHasErrorsToShow, pipelineHasNonWarningErrors } from '~/lib/pipeline';
 
@@ -309,6 +322,53 @@ const { doSubmit: declinePipeline, isLoading: isDecliningPipeline } = useAsyncAc
   await apiClient.declinePipeline(repo.value.id, `${pipeline.value.number}`);
   notifications.notify({ title: i18n.t('repo.pipeline.protected.decline_success'), type: 'success' });
 });
+
+const segments = ref<PipelineSegment[] | null>(null);
+const segmentsLoading = ref(false);
+const segmentsFailed = ref(false);
+
+async function loadSegments() {
+  const repoId = repo.value.id;
+  const number = pipeline.value.number;
+  segmentsLoading.value = true;
+  segmentsFailed.value = false;
+  try {
+    const rows = await apiClient.getPipelineSegments(repoId, number);
+    if (repo.value.id === repoId && pipeline.value.number === number) {
+      segments.value = rows;
+    }
+  } catch {
+    if (repo.value.id === repoId && pipeline.value.number === number) {
+      segmentsFailed.value = true;
+    }
+  } finally {
+    if (repo.value.id === repoId && pipeline.value.number === number) {
+      segmentsLoading.value = false;
+    }
+  }
+}
+
+async function playSegment(segment: PipelineSegment, inputs: Record<string, string>, key: string) {
+  await apiClient.playPipelineSegment(repo.value.id, pipeline.value.number, segment.id, inputs, key);
+  notifications.notify({ title: i18n.t('repo.pipeline.segment_played'), type: 'success' });
+  await loadSegments();
+}
+
+async function skipSegment(segment: PipelineSegment, key: string) {
+  await apiClient.skipPipelineSegment(repo.value.id, pipeline.value.number, segment.id, key);
+  notifications.notify({ title: i18n.t('repo.pipeline.segment_skipped'), type: 'success' });
+  await loadSegments();
+}
+
+watch(
+  () => [repo.value?.id, pipeline.value?.number, pipeline.value?.updated] as const,
+  () => {
+    if (repo.value && pipeline.value) {
+      void loadSegments();
+    }
+  },
+  { immediate: true },
+);
 
 useWPTitle(
   computed(() => [

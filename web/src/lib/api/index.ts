@@ -1,4 +1,5 @@
 import ApiClient, { encodeQueryString } from './client';
+import type { PipelineSegment } from '../segmentPlay';
 import type {
   Agent,
   Cron,
@@ -152,6 +153,33 @@ export default class WoodpeckerClient extends ApiClient {
 
   async declinePipeline(repoId: number, pipelineNumber: string): Promise<unknown> {
     return this._post(`/api/repos/${repoId}/pipelines/${pipelineNumber}/decline`);
+  }
+
+  async getPipelineSegments(repoId: number, pipelineNumber: number): Promise<PipelineSegment[]> {
+    return this._get(`/api/repos/${repoId}/pipelines/${pipelineNumber}/segments`) as Promise<PipelineSegment[]>;
+  }
+
+  async playPipelineSegment(
+    repoId: number,
+    pipelineNumber: number,
+    segmentId: number,
+    inputs: Record<string, string>,
+    idempotencyKey: string,
+  ): Promise<unknown> {
+    return this._post(`/api/repos/${repoId}/pipelines/${pipelineNumber}/segments/${segmentId}/play`, { inputs }, {
+      'Idempotency-Key': idempotencyKey,
+    });
+  }
+
+  async skipPipelineSegment(
+    repoId: number,
+    pipelineNumber: number,
+    segmentId: number,
+    idempotencyKey: string,
+  ): Promise<unknown> {
+    return this._post(`/api/repos/${repoId}/pipelines/${pipelineNumber}/segments/${segmentId}/skip`, undefined, {
+      'Idempotency-Key': idempotencyKey,
+    });
   }
 
   async restartPipeline(
