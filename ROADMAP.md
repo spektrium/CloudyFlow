@@ -1,6 +1,6 @@
 # Дорожная карта CloudyFlow
 
-Подробный план пакетами, с файлами и приёмкой: [`project/05-implementation-plan.md`](project/05-implementation-plan.md). Этот файл — короткая карта фаз. Источник правды по продукту — [`project/README.md`](project/README.md).
+Подробный план пакетами, с файлами и приёмкой: [`project/05-implementation-plan.md`](project/05-implementation-plan.md). Язык пайплайнов — свой, см. [`project/11-pipeline-language.md`](project/11-pipeline-language.md). Файл Woodpecker без изменений запускать не обещаем. Этот файл — короткая карта фаз. Источник правды по продукту — [`project/README.md`](project/README.md).
 
 База: Woodpecker CI v3, коммит `f268900b824309eafc5af0a7911987697080d0f1`. Оценки — календарные недели одного инженера, который уже знает этот репозиторий. Неопределённость указана отдельно. Это не обещание срока.
 

@@ -9,14 +9,15 @@
 1. [00-agent-playbook.md](00-agent-playbook.md) — как работать, чего не делать.
 2. [01-baseline.md](01-baseline.md) — что уже есть в Woodpecker и где это лежит.
 3. [02-requirements.md](02-requirements.md) — требования ТЗ как критерии приёмки.
-4. [03-capability-matrix.md](03-capability-matrix.md) — матрица: есть / доработать / сделать.
-5. [04-status.md](04-status.md) — что сделано в форке на сегодня.
-6. [05-implementation-plan.md](05-implementation-plan.md) — план пакетами, с файлами, тестами и порядком.
-7. [06-execution-and-state.md](06-execution-and-state.md) — pipeline, workflow, step, ручные сегменты, состояния.
-8. [07-api-data-migrations.md](07-api-data-migrations.md) — API, таблицы, миграции.
-9. [08-ui-reference.md](08-ui-reference.md) — эталонные экраны и что с них брать.
-10. [09-security-and-constraints.md](09-security-and-constraints.md) — угрозы, секреты, совместимость.
-11. [10-verification.md](10-verification.md) — как проверять, включая 20 обязательных сценариев ТЗ.
+4. [11-pipeline-language.md](11-pipeline-language.md) — собственный YAML пайплайна. Совместимость с файлом Woodpecker не требуется.
+5. [03-capability-matrix.md](03-capability-matrix.md) — матрица: есть / доработать / сделать.
+6. [04-status.md](04-status.md) — что сделано в форке на сегодня.
+7. [05-implementation-plan.md](05-implementation-plan.md) — план пакетами, с файлами, тестами и порядком.
+8. [06-execution-and-state.md](06-execution-and-state.md) — pipeline, workflow, step, ручные сегменты, состояния.
+9. [07-api-data-migrations.md](07-api-data-migrations.md) — API, таблицы, миграции.
+10. [08-ui-reference.md](08-ui-reference.md) — эталонные экраны и что с них брать.
+11. [09-security-and-constraints.md](09-security-and-constraints.md) — угрозы, секреты, поставка.
+12. [10-verification.md](10-verification.md) — как проверять, включая 20 обязательных сценариев ТЗ.
 
 ## Статусы
 
@@ -34,7 +35,7 @@
 
 ## Продукт, который должен получиться
 
-Самостоятельная self-hosted CI/CD платформа на базе Woodpecker CI v3. Она остаётся одним сервером и независимыми агентами, без обязательных Redis, Kafka и Elasticsearch. Пользователь получает плотность и сценарии GitLab CI, не разворачивая GitLab. Старые конфиги Woodpecker работают без изменений. Новые поля YAML ничего не меняют, пока их явно не включили.
+Самостоятельная self-hosted CI/CD платформа. Движок вырос из Woodpecker CI v3: один сервер и независимые агенты, без обязательных Redis, Kafka и Elasticsearch. Текст пайплайна — свой язык, см. [11-pipeline-language.md](11-pipeline-language.md). Файл Woodpecker запускать без изменений не обещаем. Язык выбирается так, чтобы человек читал файл сверху вниз и обходил ограничения исходного YAML: весь workflow одной задачей, ручной шаг как контейнер, неявные поля.
 
 Имя в интерфейсе — CloudyFlow. Нельзя оформлять продукт так, будто это официальный Woodpecker или GitLab.
 
