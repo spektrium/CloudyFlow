@@ -42,6 +42,10 @@
       "description": "List of workflow dependencies. Accepts strings or objects with name and optional fields. Read more: https://woodpecker-ci.org/docs/usage/workflows#flow-control",
       "$ref": "#/definitions/depends_on_list"
     },
+    "manual": {
+      "description": "Wait for an explicit play before this workflow starts. The scheduler rejects this until segment execution is enabled.",
+      "$ref": "#/definitions/manual"
+    },
     "concurrency": {
       "description": "Limit how many instances of this workflow may run at the same time. Read more: https://woodpecker-ci.org/docs/usage/workflows#concurrency",
       "$ref": "#/definitions/concurrency"
@@ -329,6 +333,9 @@
         },
         {
           "$ref": "#/definitions/plugin_step"
+        },
+        {
+          "$ref": "#/definitions/approval_step"
         }
       ]
     },
@@ -392,6 +399,12 @@
           "description": "Execute a step after another step has finished. Accepts strings or objects with name and optional fields.",
           "$ref": "#/definitions/depends_on_list"
         },
+        "manual": {
+          "$ref": "#/definitions/manual"
+        },
+        "inputs": {
+          "$ref": "#/definitions/step_inputs"
+        },
         "detach": {
           "description": "Detach a step to run in background until pipeline finishes. Read more: https://woodpecker-ci.org/docs/usage/services#detachment",
           "type": "boolean"
@@ -450,6 +463,12 @@
           "description": "Execute a step after another step has finished. Accepts strings or objects with name and optional fields.",
           "$ref": "#/definitions/depends_on_list"
         },
+        "manual": {
+          "$ref": "#/definitions/manual"
+        },
+        "inputs": {
+          "$ref": "#/definitions/step_inputs"
+        },
         "detach": {
           "description": "Detach a step to run in background until pipeline finishes. Read more: https://woodpecker-ci.org/docs/usage/services#detachment",
           "type": "boolean"
@@ -459,6 +478,32 @@
         },
         "backend_options": {
           "$ref": "#/definitions/step_backend_options"
+        }
+      }
+    },
+    "approval_step": {
+      "description": "A manual approval that does not start a container.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["manual"],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "manual": {
+          "$ref": "#/definitions/manual"
+        },
+        "inputs": {
+          "$ref": "#/definitions/step_inputs"
+        },
+        "depends_on": {
+          "$ref": "#/definitions/depends_on_list"
+        },
+        "when": {
+          "$ref": "#/definitions/step_when"
+        },
+        "failure": {
+          "$ref": "#/definitions/step_failure"
         }
       }
     },
@@ -1096,6 +1141,65 @@
       "type": "object",
       "additionalProperties": {
         "type": ["boolean", "string", "number"]
+      }
+    },
+    "manual": {
+      "description": "Wait for play. A boolean true is a blocking manual. Execution stays rejected until the scheduler can pause at this boundary.",
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "blocking": {
+              "type": "boolean"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "approval": {
+              "type": "boolean"
+            },
+            "confirmation": {
+              "type": "string"
+            },
+            "timeout": {
+              "type": "string"
+            },
+            "protected": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    },
+    "step_inputs": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["string", "boolean", "integer", "select", "multi-select", "secret"]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "default": {},
+          "required": {
+            "type": "boolean"
+          }
+        }
       }
     }
   }

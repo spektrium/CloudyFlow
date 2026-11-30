@@ -58,6 +58,22 @@ ok  go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/compiler
 ok  go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/segments
 ```
 
+### Синтаксис manual, пакет P2.2
+
+Статус: Tested на разборе, lint и отказе компилятора. Очередь по-прежнему не ставит сегмент отдельно, кнопки play нет.
+
+Поле `manual` принимается на workflow и на step как `true` или объект. `inputs` разбираются рядом. `blocking` вместе с `optional` отвергается при разборе. Конфиг без этих полей линкуется как раньше.
+
+Пока планировщик не режет задачу, lint без `WithManualExecution` и `Compiler.Compile` отклоняют конфиг, в котором manual включён. Иначе шаг запустился бы сразу. Сервер этот флаг не включает.
+
+Прогон:
+
+```text
+go test ./pipeline/frontend/yaml/types/ ./pipeline/frontend/yaml/linter/ ./pipeline/frontend/yaml/linter/schema/ ./pipeline/frontend/yaml/compiler/ ./pipeline/frontend/yaml/segments/
+```
+
+Все перечисленные пакеты прошли.
+
 ### Документы
 
 Эта папка `project/` — источник правды. В ней требования, план пакетов, нарезка сегментов, API и миграции с 034, разбор пяти эталонных снимков в `project/screenshots/`, ограничения и двадцать сценариев приёмки. Короткие файлы в корне и `docs/architecture/` указывают сюда. Примеры YAML с `manual` и `artifacts` в `project/examples/` не лежат: парсер эти поля ещё не принимает.

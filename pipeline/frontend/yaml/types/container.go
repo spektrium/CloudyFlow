@@ -36,6 +36,9 @@ type Container struct {
 	When      constraint.When      `yaml:"when,omitempty"`
 	Failure   string               `yaml:"failure,omitempty"`
 	Detached  bool                 `yaml:"detach,omitempty"`
+	// Manual waits for play. Parsing it does not make the scheduler wait.
+	Manual Manual           `yaml:"manual,omitempty"`
+	Inputs map[string]Input `yaml:"inputs,omitempty"`
 	// state
 	Volumes Volumes `yaml:"volumes,omitempty"`
 	// network

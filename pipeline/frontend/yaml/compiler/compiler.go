@@ -32,6 +32,20 @@ const (
 	defaultCloneName = "clone"
 )
 
+// refuseUnexecutedManual stops a parsed manual boundary from becoming a normal
+// container. Segment execution is not wired into the compiler yet.
+func refuseUnexecutedManual(conf *yaml_types.Workflow) error {
+	if conf.Manual.Enabled {
+		return errors.New("manual workflow is not executed yet and would run immediately")
+	}
+	for _, container := range conf.Steps.ContainerList {
+		if container.Manual.Enabled {
+			return fmt.Errorf("manual step %q is not executed yet and would run immediately", container.Name)
+		}
+	}
+	return nil
+}
+
 // Registry represents registry credentials.
 type Registry struct {
 	Hostname string
@@ -130,6 +144,10 @@ func (c *Compiler) Compile(conf *yaml_types.Workflow) (*backend_types.Config, er
 		// An empty pipeline will just be skipped completely.
 		return config, nil
 	} else if err != nil {
+		return nil, err
+	}
+
+	if err := refuseUnexecutedManual(conf); err != nil {
 		return nil, err
 	}
 

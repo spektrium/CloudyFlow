@@ -37,3 +37,12 @@ func WithTrustedClonePlugins(plugins []string) Option {
 		linter.trustedClonePlugins = &plugins
 	}
 }
+
+// WithManualExecution allows a configuration that contains manual steps to pass
+// the linter. Leave it off until the scheduler cuts the workflow into segments.
+// The compiler still refuses to emit a runnable config for those steps.
+func WithManualExecution(enabled bool) Option {
+	return func(linter *Linter) {
+		linter.manualExecution = enabled
+	}
+}

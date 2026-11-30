@@ -38,6 +38,7 @@ type Linter struct {
 	trusted             TrustedConfiguration
 	privilegedPlugins   *[]string
 	trustedClonePlugins *[]string
+	manualExecution     bool
 }
 
 type TrustedConfiguration struct {
@@ -110,6 +111,9 @@ func (l *Linter) lintFile(config *WorkflowConfig) error {
 		linterErr = multierr.Append(linterErr, err)
 	}
 	if err := l.lintBadHabits(config); err != nil {
+		linterErr = multierr.Append(linterErr, err)
+	}
+	if err := l.lintManual(config); err != nil {
 		linterErr = multierr.Append(linterErr, err)
 	}
 
@@ -231,10 +235,74 @@ func (l *Linter) lintDependsOn(config *WorkflowConfig, c *types.Container, area 
 }
 
 func (l *Linter) lintImage(config *WorkflowConfig, c *types.Container, area string) error {
+	if c.Manual.Enabled && c.Manual.Approval {
+		if c.Image != "" || len(c.Commands) != 0 || len(c.Entrypoint) != 0 {
+			return newLinterError("An approval manual does not run a container", config.File, fmt.Sprintf("%s.%s", area, c.Name), false)
+		}
+		return nil
+	}
 	if len(c.Image) == 0 {
 		return newLinterError("Invalid or missing image", config.File, fmt.Sprintf("%s.%s", area, c.Name), false)
 	}
 	return nil
+}
+
+func (l *Linter) lintManual(config *WorkflowConfig) error {
+	var linterErr error
+	if config.Workflow.Manual.Enabled {
+		linterErr = multierr.Append(linterErr, l.manualUseError(config, "manual", config.Workflow.Manual))
+	}
+	for _, container := range config.Workflow.Steps.ContainerList {
+		linterErr = multierr.Append(linterErr, l.lintStepManual(config, container, "steps"))
+	}
+	for _, container := range config.Workflow.Services.ContainerList {
+		if container.Manual.Enabled || len(container.Inputs) > 0 {
+			linterErr = multierr.Append(linterErr, newLinterError(
+				"manual is not valid on a service",
+				config.File, fmt.Sprintf("services.%s.manual", container.Name), false,
+			))
+		}
+	}
+	for _, container := range config.Workflow.Clone.ContainerList {
+		if container.Manual.Enabled || len(container.Inputs) > 0 {
+			linterErr = multierr.Append(linterErr, newLinterError(
+				"manual is not valid on a clone step",
+				config.File, fmt.Sprintf("clone.%s.manual", container.Name), false,
+			))
+		}
+	}
+	return linterErr
+}
+
+func (l *Linter) lintStepManual(config *WorkflowConfig, container *types.Container, area string) error {
+	var linterErr error
+	field := fmt.Sprintf("%s.%s.manual", area, container.Name)
+	if len(container.Inputs) > 0 && !container.Manual.Enabled {
+		linterErr = multierr.Append(linterErr, newLinterError("inputs require manual", config.File, field, false))
+	}
+	for name, input := range container.Inputs {
+		if err := input.Check(); err != nil {
+			linterErr = multierr.Append(linterErr, newLinterError(err.Error(), config.File, fmt.Sprintf("%s.%s.inputs.%s", area, container.Name, name), false))
+		}
+	}
+	if !container.Manual.Enabled {
+		return linterErr
+	}
+	return multierr.Append(linterErr, l.manualUseError(config, field, container.Manual))
+}
+
+func (l *Linter) manualUseError(config *WorkflowConfig, field string, manual types.Manual) error {
+	var linterErr error
+	if err := manual.Check(); err != nil {
+		linterErr = multierr.Append(linterErr, newLinterError(err.Error(), config.File, field, false))
+	}
+	if !l.manualExecution {
+		linterErr = multierr.Append(linterErr, newLinterError(
+			"manual is not executed yet and would run immediately, so this configuration is rejected",
+			config.File, field, false,
+		))
+	}
+	return linterErr
 }
 
 func (l *Linter) lintPrivilegedPlugins(config *WorkflowConfig, c *types.Container, area string) error {
