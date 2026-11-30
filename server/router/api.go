@@ -128,6 +128,11 @@ func apiRoutes(e *gin.RouterGroup) {
 					repo.POST("/pipelines/:pipeline_number/cancel", session.MustPush, session.SetPipeline(), api.CancelPipeline)
 					repo.POST("/pipelines/:pipeline_number/approve", session.MustPush, session.SetPipeline(), api.PostApproval)
 					repo.POST("/pipelines/:pipeline_number/decline", session.MustPush, session.SetPipeline(), api.PostDecline)
+					repo.GET("/pipelines/:pipeline_number/segments", session.SetPipeline(), api.GetSegments)
+					repo.POST("/pipelines/:pipeline_number/segments/:segment_id/play", session.MustPush, session.SetPipeline(), session.MustProtectedSegment(), api.PlaySegment)
+					repo.POST("/pipelines/:pipeline_number/segments/:segment_id/skip", session.MustPush, session.SetPipeline(), session.MustProtectedSegment(), api.SkipSegment)
+					repo.POST("/pipelines/:pipeline_number/segments/:segment_id/cancel", session.MustPush, session.SetPipeline(), api.CancelSegment)
+					repo.POST("/pipelines/:pipeline_number/segments/:segment_id/retry", session.MustPush, session.SetPipeline(), api.RetrySegment)
 
 					repo.GET("/logs/:pipeline_number/:step_id", session.SetPipeline(), session.SetStep(), api.GetStepLogs)
 					repo.GET("/logs/:pipeline_number/:step_id/download", session.SetPipeline(), session.SetStep(), api.DownloadStepLogs)

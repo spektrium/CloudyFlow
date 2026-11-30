@@ -15,7 +15,10 @@
 package pipeline
 
 import (
+	"time"
+
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/builder"
+	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/segments"
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
 	"go.woodpecker-ci.org/woodpecker/v3/server/store"
 )
@@ -47,9 +50,16 @@ func persistSegments(store store.Store, pipeline *model.Pipeline, items []*build
 				State:      state,
 				Blocking:   segment.Blocking,
 				Optional:   segment.Optional,
+				Protected:  segment.Protected,
+				Timeout:    segment.Timeout,
+				Message:    segment.Message,
+				Inputs:     segmentInputs(segment.Inputs),
 				StepNames:  segment.StepNames,
 				DependsOn:  segment.DependsOn,
 				Attempt:    attempt,
+			}
+			if state == model.SegmentStateWaiting {
+				StampWaiting(row, time.Now())
 			}
 			if err := store.SegmentCreate(row); err != nil {
 				return err
@@ -59,4 +69,21 @@ func persistSegments(store store.Store, pipeline *model.Pipeline, items []*build
 		}
 	}
 	return nil
+}
+
+func segmentInputs(inputs []segments.Input) []model.SegmentInput {
+	if len(inputs) == 0 {
+		return nil
+	}
+	out := make([]model.SegmentInput, len(inputs))
+	for i, input := range inputs {
+		out[i] = model.SegmentInput{
+			Name:     input.Name,
+			Type:     input.Type,
+			Required: input.Required,
+			Options:  append([]string(nil), input.Options...),
+			Default:  input.Default,
+		}
+	}
+	return out
 }

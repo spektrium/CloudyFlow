@@ -39,6 +39,10 @@ func segmentPlans(plan []segments.Segment) []Segment {
 			Blocking:   segment.Blocking,
 			Optional:   segment.Optional,
 			NeedsAgent: segment.NeedsAgent,
+			Protected:  segment.Protected,
+			Timeout:    segment.Timeout,
+			Message:    segment.Message,
+			Inputs:     append([]segments.Input(nil), segment.Inputs...),
 			Ready:      segment.Ready,
 		}
 	}

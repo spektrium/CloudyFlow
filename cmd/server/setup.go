@@ -23,6 +23,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/rs/zerolog/log"
 	"github.com/tink-crypto/tink-go/v2/subtle/random"
@@ -33,6 +34,7 @@ import (
 	"go.woodpecker-ci.org/woodpecker/v3/server/forge/setup"
 	"go.woodpecker-ci.org/woodpecker/v3/server/logging"
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
+	"go.woodpecker-ci.org/woodpecker/v3/server/pipeline"
 	"go.woodpecker-ci.org/woodpecker/v3/server/pubsub/memory"
 	"go.woodpecker-ci.org/woodpecker/v3/server/queue"
 	"go.woodpecker-ci.org/woodpecker/v3/server/scheduler"
@@ -101,6 +103,13 @@ func setupStore(ctx context.Context, c *cli.Command) (store.Store, error) {
 	}
 	if kept := model.WaitingSegments(waiting); len(kept) > 0 {
 		log.Info().Int("segments", len(kept)).Msg("restored waiting manual segments without queueing them")
+	}
+	expired, err := pipeline.ExpireWaiting(store, time.Now())
+	if err != nil {
+		return nil, fmt.Errorf("could not expire waiting segments: %w", err)
+	}
+	if expired > 0 {
+		log.Info().Int("segments", expired).Msg("canceled waiting segments whose timeout elapsed")
 	}
 
 	return store, nil

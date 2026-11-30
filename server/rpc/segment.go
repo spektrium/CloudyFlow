@@ -17,6 +17,7 @@ package rpc
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/rs/zerolog/log"
 
@@ -74,6 +75,7 @@ func (s *RPC) settleOpenSegment(c context.Context, taskID string, workflow *mode
 		return false, err
 	}
 	for _, row := range result.Updated {
+		pipeline.StampWaiting(row, time.Now())
 		if err := s.store.SegmentUpdate(row); err != nil {
 			return false, err
 		}

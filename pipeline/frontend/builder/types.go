@@ -19,6 +19,7 @@ import (
 
 	backend_types "go.woodpecker-ci.org/woodpecker/v3/pipeline/backend/types"
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/constraint"
+	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/yaml/segments"
 )
 
 // Segment is one slice of a workflow. It is set only when the file has a manual boundary.
@@ -31,6 +32,10 @@ type Segment struct {
 	Blocking   bool
 	Optional   bool
 	NeedsAgent bool
+	Protected  bool
+	Timeout    string
+	Message    string
+	Inputs     []segments.Input
 	Ready      bool
 	Attempt    int
 }

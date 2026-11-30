@@ -56,3 +56,35 @@ steps:
 	assert.Equal(t, KindApproval, got[1].Kind)
 	assert.False(t, got[1].NeedsAgent)
 }
+
+func TestFromWorkflowKeepsPlayMetadata(t *testing.T) {
+	workflow, err := yaml.ParseString(`
+steps:
+  - name: approve
+    approval:
+      message: Применить план?
+      timeout: 24h
+      protected: true
+    inputs:
+      environment:
+        type: select
+        options: [staging, prod]
+        required: true
+      token:
+        type: secret
+        required: true
+`)
+	require.NoError(t, err)
+
+	got, err := FromWorkflow(workflow)
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.True(t, got[0].Protected)
+	assert.Equal(t, "24h", got[0].Timeout)
+	assert.Equal(t, "Применить план?", got[0].Message)
+	require.Len(t, got[0].Inputs, 2)
+	assert.Equal(t, "environment", got[0].Inputs[0].Name)
+	assert.Equal(t, []string{"staging", "prod"}, got[0].Inputs[0].Options)
+	assert.Equal(t, "secret", got[0].Inputs[1].Type)
+	assert.Empty(t, got[0].Inputs[1].Default)
+}

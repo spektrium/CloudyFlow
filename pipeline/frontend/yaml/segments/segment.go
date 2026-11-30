@@ -37,10 +37,23 @@ const (
 // Manual is the normalized manual block. Enabled with neither Blocking nor
 // Optional is treated as blocking. Both flags together are rejected.
 type Manual struct {
-	Enabled  bool
-	Blocking bool
-	Optional bool
-	Approval bool
+	Enabled   bool
+	Blocking  bool
+	Optional  bool
+	Approval  bool
+	Protected bool
+	Timeout   string
+	Message   string
+}
+
+// Input is one value the play request must supply. Secret defaults are rejected
+// by the linter, so Default is safe to keep on the segment.
+type Input struct {
+	Name     string
+	Type     string
+	Options  []string
+	Default  string
+	Required bool
 }
 
 // Step is one node of the workflow graph. DependsOn uses the compiler rule:
@@ -49,6 +62,7 @@ type Step struct {
 	Name      string
 	DependsOn []string
 	Manual    *Manual
+	Inputs    []Input
 }
 
 // Segment is one queue item or one waiting gate.
@@ -60,6 +74,10 @@ type Segment struct {
 	Blocking   bool
 	Optional   bool
 	NeedsAgent bool
+	Protected  bool
+	Timeout    string
+	Message    string
+	Inputs     []Input
 	// Ready is true only for an automatic segment that can be queued immediately.
 	Ready bool
 }
@@ -105,7 +123,7 @@ func SplitWorkflow(workflowManual *Manual, steps []Step) ([]Segment, error) {
 	if manual == nil || !manual.Enabled {
 		return body, nil
 	}
-	gate := manualSegment(*manual, nil)
+	gate := manualSegment(*manual, nil, nil)
 	gate.Position = 0
 	for i := range body {
 		body[i].Position = i + 1
@@ -303,7 +321,7 @@ func splitPrepared(steps []preparedStep) ([]Segment, error) {
 		}
 		var segment Segment
 		if item.manual != nil {
-			segment = manualSegment(*item.manual, names)
+			segment = manualSegment(*item.manual, names, inputsOf(item.steps))
 		} else {
 			segment = Segment{
 				Kind:       KindAuto,
@@ -325,7 +343,7 @@ func splitPrepared(steps []preparedStep) ([]Segment, error) {
 	return result, nil
 }
 
-func manualSegment(manual Manual, names []string) Segment {
+func manualSegment(manual Manual, names []string, inputs []Input) Segment {
 	kind := KindManual
 	// A gate with no steps only waits. Approval never starts a container.
 	needsAgent := len(names) > 0
@@ -339,7 +357,26 @@ func manualSegment(manual Manual, names []string) Segment {
 		Blocking:   manual.Blocking,
 		Optional:   manual.Optional,
 		NeedsAgent: needsAgent,
+		Protected:  manual.Protected,
+		Timeout:    manual.Timeout,
+		Message:    manual.Message,
+		Inputs:     inputs,
 	}
+}
+
+func inputsOf(steps []preparedStep) []Input {
+	var out []Input
+	seen := map[string]struct{}{}
+	for _, step := range steps {
+		for _, input := range step.Inputs {
+			if _, ok := seen[input.Name]; ok {
+				continue
+			}
+			seen[input.Name] = struct{}{}
+			out = append(out, input)
+		}
+	}
+	return out
 }
 
 func isManual(step Step) bool {

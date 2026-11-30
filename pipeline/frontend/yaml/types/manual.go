@@ -25,9 +25,9 @@ import (
 // Manual is a wait-for-play boundary. The pipeline file writes it as `approval`.
 // `approval: true` means enabled and blocking. A string is the confirmation
 // message and is also blocking. Blocking and optional together are rejected.
-// The scheduler does not execute this yet. Approval is set for a gate that
-// does not start a container; NormalizeApproval on the workflow decides that
-// from the step image.
+// Approval is set for a gate that does not start a container; NormalizeApproval
+// on the workflow decides that from the step image. Play records the decision
+// and queues a step that has an image.
 type Manual struct {
 	Enabled      bool   `yaml:"enabled,omitempty"`
 	Blocking     bool   `yaml:"blocking,omitempty"`

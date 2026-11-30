@@ -6,7 +6,7 @@
 
 ## Язык файла, после отказа от совместимости
 
-Статус разбора: ключи `needs` и `approval` принимаются. Ключи `depends_on` и `manual` в файле отклоняются, а не игнорируются. Исполнение play по-прежнему не сделано, поэтому lint без флага исполнения и компилятор по-прежнему не дают такому шагу уйти в обычный контейнер. Архив workspace между сегментами записывается отдельно, см. пакет P2.5.
+Статус разбора: ключи `needs` и `approval` принимаются. Ключи `depends_on` и `manual` в файле отклоняются, а не игнорируются. Lint без флага исполнения и компилятор по-прежнему не дают такому шагу уйти в обычный контейнер: play снимает границу отдельно, см. пакет P2.6. Архив workspace между сегментами записывается отдельно, см. пакет P2.5.
 
 Прогон в контейнере `golang:1.27`, `CGO_ENABLED=0`:
 
@@ -157,13 +157,33 @@ go test -tags test -count=1 ./pipeline/workspace/ ./pipeline/backend/dummy/ ./pi
 
 Все перечисленные пакеты прошли. Во втором прогоне `TestDummySegmentPassesAFileToTheNextSegment` и `TestFailedWorkspaceUploadDoesNotStartTheNextSegment`. `cmd/server` и `server/rpc` собрались (`go test -run "^$"`); тесты RPC этим прогоном не исполнялись. Образ сервера не собирался.
 
+### P2.6. Play, skip, timeout, идемпотентность
+
+Статус: Tested на sqlite. MySQL и Postgres не участвуют. Колонки `message`, `wait_timeout`, `inputs` и `request_hash` добавляет `syncAll` при старте, миграция 034 не менялась. Таблица `audit_events` — миграция 035, id `add-audit-events`. Это новая таблица, старые строки не переписываются.
+
+`GET /api/repos/:repo_id/pipelines/:number/segments` отдаёт сегменты. В списке есть схема inputs. Значение secret туда не входит и в `manual_decisions` не пишется. `POST .../play`, `.../skip` и `.../retry` требуют заголовок `Idempotency-Key`. Тот же ключ и то же тело возвращают ту же попытку. Другое тело с тем же ключом — 409. Повтор без ключа при живой или уже успешной попытке — 409.
+
+Play из `waiting` создаёт одну попытку. Approval без шага агента сразу становится `success` и открывает следующий сегмент: автоматический переходит в `queued`. Ручной шаг с `image` тоже становится `queued`. Задача в очередь ставится, если у сервера есть scheduler и сохранённый файл пайплайна компилируется. Без scheduler строка остаётся `queued`, пустая задача не создаётся. Skip принимается только при `optional: true`. Отмена и истёкший `approval.timeout` ставят `canceled` и причину `canceled` или `timeout`. Зависимый blocking-сегмент закрывается вместе с ним. Optional, который от него не зависит, остаётся `waiting`. Protected play и skip проверяет сервер: нужен admin репозитория.
+
+Успешные play, skip, cancel, retry и timeout пишут `audit_events`. Отказ protected тоже пишется, с результатом `denied` и без попытки. В `meta` нет значений inputs. Повтор с тем же ключом новую запись не добавляет. Экрана аудита нет, это P5.1. Кнопки в интерфейсе ещё нет, это пакет P2.7.
+
+Прогон в контейнере `golang:1.27`:
+
+```text
+CGO_ENABLED=0 go test -count=1 ./server/pipeline/ ./pipeline/frontend/yaml/segments/ ./pipeline/frontend/builder/ ./pipeline/frontend/yaml/types/
+CGO_ENABLED=1 go test -count=1 ./server/store/datastore/migration/ -run TestAddAuditEvents
+CGO_ENABLED=1 go test -tags "test sqlite" -count=1 ./server/api/ -run TestSegmentPlaySkipCancelAndTimeout
+```
+
+Первая команда прошла на разборе и исполнении сегментов. После таблицы audit заново прошли `./server/pipeline/`, `TestAddAuditEvents` и HTTP-тест. HTTP-тест покрывает R2.3, R2.4, R2.5, R2.8, R2.10, R2.12 и R2.13. Чтение списка не ставит ожидающий сегмент в очередь. Полный перезапуск процесса в этом прогоне не повторялся. `cmd/server` собрался с `-tags external_web`. Команды CLI `play` и `skip` не добавлялись. Образ сервера этим прогоном не пересобирался.
+
 ### Документы
 
-Эта папка `project/` — источник правды. В ней требования, план пакетов, нарезка сегментов, API и миграции с 034, разбор пяти эталонных снимков в `project/screenshots/`, ограничения и двадцать сценариев приёмки. Короткие файлы в корне и `docs/architecture/` указывают сюда. Примеры YAML с `manual` и `artifacts` в `project/examples/` не лежат: manual разбирается, но не исполняется, а `artifacts` парсер ещё не принимает.
+Эта папка `project/` — источник правды. В ней требования, план пакетов, нарезка сегментов, API и миграции с 034, разбор пяти эталонных снимков в `project/screenshots/`, ограничения и двадцать сценариев приёмки. Короткие файлы в корне и `docs/architecture/` указывают сюда. Пример ожидания — `project/examples/approval.yaml`. Ключ `artifacts` парсер ещё не принимает.
 
 ## Не сделано
 
-Следующие пакеты по критическому пути: P2.6 play/skip и идемпотентность, P2.7 кнопка в интерфейсе, P2.8 рестарт с уже начатым сегментом и потеря агента. Пока нет play, шаг после manual-границы в очередь не ставится. Дальше по плану UI-3, UI-4 и фазы P3–P6: артефакты, кеш, окружения, RBAC, audit. Артефакты берут тот же `server/services/storage`.
+Следующие пакеты по критическому пути: P2.7 кнопка в интерфейсе, P2.8 рестарт с уже начатым сегментом и потеря агента. Play, skip, cancel, retry и timeout ожидания уже отвечают по HTTP. Записи audit для этих действий копятся, экрана ещё нет. Дальше по плану UI-3, UI-4 и фазы P3–P6: артефакты, кеш, окружения, RBAC и экран audit. Артефакты берут тот же `server/services/storage`.
 
 Всё, что в [03-capability-matrix.md](03-capability-matrix.md) помечено «Нет». В интерфейсе сознательно отсутствуют:
 

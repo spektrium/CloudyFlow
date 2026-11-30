@@ -1,0 +1,22 @@
+# A blocking approval between plan and apply.
+# Play of "approve" does not start a container. Play of "apply" queues that step.
+steps:
+  - name: plan
+    image: ghcr.io/example/tofu
+    commands: [plan]
+  - name: approve
+    needs: [plan]
+    approval:
+      message: Применить план?
+      timeout: 24h
+      protected: true
+    inputs:
+      environment:
+        type: select
+        options: [staging, prod]
+        required: true
+  - name: apply
+    needs: [approve]
+    image: ghcr.io/example/tofu
+    commands: [apply]
+    approval: Применить план?

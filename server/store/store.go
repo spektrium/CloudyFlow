@@ -187,9 +187,18 @@ type Store interface {
 
 	// Segments
 	SegmentCreate(*model.WorkflowSegment) error
+	SegmentGet(id int64) (*model.WorkflowSegment, error)
 	SegmentListByPipeline(pipelineID int64) ([]*model.WorkflowSegment, error)
 	SegmentListByState(state model.SegmentState) ([]*model.WorkflowSegment, error)
 	SegmentUpdate(*model.WorkflowSegment) error
+	AttemptCreate(*model.SegmentAttempt) error
+	AttemptUpdate(*model.SegmentAttempt) error
+	AttemptByKey(segmentID int64, key string) (*model.SegmentAttempt, error)
+	AttemptList(segmentID int64) ([]*model.SegmentAttempt, error)
+	DecisionCreate(*model.ManualDecision) error
+	DecisionList(segmentID int64) ([]*model.ManualDecision, error)
+	AuditCreate(*model.AuditEvent) error
+	AuditList(repoID int64) ([]*model.AuditEvent, error)
 
 	// Workflow
 	WorkflowGetTree(*model.Pipeline) ([]*model.Workflow, error)

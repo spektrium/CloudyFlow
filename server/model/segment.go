@@ -41,24 +41,27 @@ const (
 
 // WorkflowSegment is one queue item, or one manual gate, inside a workflow file.
 type WorkflowSegment struct {
-	ID           int64        `xorm:"pk autoincr 'id'"                          json:"id"`
-	PipelineID   int64        `xorm:"UNIQUE(seg) INDEX 'pipeline_id'"           json:"pipeline_id"`
-	WorkflowID   int64        `xorm:"UNIQUE(seg) INDEX 'workflow_id'"           json:"workflow_id"`
-	Position     int          `xorm:"UNIQUE(seg) 'position'"                    json:"position"`
-	Kind         SegmentKind  `xorm:"kind"                                      json:"kind"`
-	State        SegmentState `xorm:"INDEX 'state'"                             json:"state"`
-	Blocking     bool         `xorm:"blocking"                                  json:"blocking"`
-	Optional     bool         `xorm:"optional"                                  json:"optional"`
-	Protected    bool         `xorm:"protected"                                 json:"protected"`
-	Reason       string       `xorm:"TEXT 'reason'"                             json:"reason,omitempty"`
-	TimeoutAt    int64        `xorm:"timeout_at"                                json:"timeout_at,omitempty"`
-	StepNames    []string     `xorm:"json 'step_names'"                         json:"step_names,omitempty"`
-	DependsOn    []int        `xorm:"json 'depends_on'"                         json:"depends_on,omitempty"`
-	Attempt      int          `xorm:"attempt"                                   json:"attempt"`
-	WorkspaceKey string       `xorm:"workspace_key"                             json:"workspace_key,omitempty"`
-	Started      int64        `xorm:"started"                                   json:"started,omitempty"`
-	Finished     int64        `xorm:"finished"                                  json:"finished,omitempty"`
-	Error        string       `xorm:"TEXT 'error'"                              json:"error,omitempty"`
+	ID           int64          `xorm:"pk autoincr 'id'"                          json:"id"`
+	PipelineID   int64          `xorm:"UNIQUE(seg) INDEX 'pipeline_id'"           json:"pipeline_id"`
+	WorkflowID   int64          `xorm:"UNIQUE(seg) INDEX 'workflow_id'"           json:"workflow_id"`
+	Position     int            `xorm:"UNIQUE(seg) 'position'"                    json:"position"`
+	Kind         SegmentKind    `xorm:"kind"                                      json:"kind"`
+	State        SegmentState   `xorm:"INDEX 'state'"                             json:"state"`
+	Blocking     bool           `xorm:"blocking"                                  json:"blocking"`
+	Optional     bool           `xorm:"optional"                                  json:"optional"`
+	Protected    bool           `xorm:"protected"                                 json:"protected"`
+	Reason       string         `xorm:"TEXT 'reason'"                             json:"reason,omitempty"`
+	TimeoutAt    int64          `xorm:"timeout_at"                                json:"timeout_at,omitempty"`
+	Timeout      string         `xorm:"'wait_timeout'"                            json:"-"`
+	Message      string         `xorm:"TEXT 'message'"                            json:"message,omitempty"`
+	Inputs       []SegmentInput `xorm:"json 'inputs'"                             json:"inputs,omitempty"`
+	StepNames    []string       `xorm:"json 'step_names'"                         json:"step_names,omitempty"`
+	DependsOn    []int          `xorm:"json 'depends_on'"                         json:"depends_on,omitempty"`
+	Attempt      int            `xorm:"attempt"                                   json:"attempt"`
+	WorkspaceKey string         `xorm:"workspace_key"                             json:"workspace_key,omitempty"`
+	Started      int64          `xorm:"started"                                   json:"started,omitempty"`
+	Finished     int64          `xorm:"finished"                                  json:"finished,omitempty"`
+	Error        string         `xorm:"TEXT 'error'"                              json:"error,omitempty"`
 }
 
 // TableName returns the segment table.
@@ -74,6 +77,7 @@ type SegmentAttempt struct {
 	AgentID         int64        `xorm:"agent_id"                        json:"agent_id,omitempty"`
 	State           SegmentState `xorm:"state"                           json:"state"`
 	IdempotencyKey  string       `xorm:"idempotency_key"                 json:"-"`
+	RequestHash     string       `xorm:"request_hash"                    json:"-"`
 	Started         int64        `xorm:"started"                         json:"started,omitempty"`
 	Finished        int64        `xorm:"finished"                        json:"finished,omitempty"`
 	StartedCommands bool         `xorm:"started_commands"                json:"started_commands"`
@@ -82,6 +86,16 @@ type SegmentAttempt struct {
 // TableName returns the attempt table.
 func (SegmentAttempt) TableName() string {
 	return "segment_attempts"
+}
+
+// SegmentInput is the play schema stored with the segment. It describes a
+// value. A secret value is never written here or returned by the API.
+type SegmentInput struct {
+	Name     string   `json:"name"`
+	Type     string   `json:"type"`
+	Required bool     `json:"required,omitempty"`
+	Options  []string `json:"options,omitempty"`
+	Default  string   `json:"default,omitempty"`
 }
 
 // ManualDecision records who played, skipped or canceled a waiting segment.

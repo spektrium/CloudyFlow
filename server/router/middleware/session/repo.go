@@ -233,3 +233,37 @@ func MustPush(c *gin.Context) {
 		)
 	}
 }
+
+// MustProtectedSegment rejects play and skip of a protected segment unless the
+// caller is an admin of the repository. Push was already required by MustPush.
+// A missing segment is left for the handler, which answers 404.
+func MustProtectedSegment() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		id, err := strconv.ParseInt(c.Param("segment_id"), 10, 64)
+		if err != nil {
+			c.String(http.StatusBadRequest, "segment id is invalid")
+			c.Abort()
+			return
+		}
+		row, err := store.FromContext(c).SegmentGet(id)
+		if err != nil {
+			if errors.Is(err, types.ErrRecordNotExist) {
+				c.Next()
+				return
+			}
+			_ = c.AbortWithError(http.StatusInternalServerError, err)
+			return
+		}
+		if pipeline := Pipeline(c); pipeline != nil && row.PipelineID != pipeline.ID {
+			c.Next()
+			return
+		}
+		perm := Perm(c)
+		if row.Protected && (perm == nil || !perm.Admin) {
+			c.String(http.StatusForbidden, "User not authorized")
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
+}

@@ -6842,3 +6842,124 @@ func (_mock *MockStore) SegmentUpdate(segment *model.WorkflowSegment) error {
 	}
 	return r0
 }
+
+func (_mock *MockStore) SegmentGet(id int64) (*model.WorkflowSegment, error) {
+	ret := _mock.Called(id)
+	if len(ret) == 0 {
+		panic("no return value specified for SegmentGet")
+	}
+	var r0 *model.WorkflowSegment
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(int64) (*model.WorkflowSegment, error)); ok {
+		return returnFunc(id)
+	}
+	if ret.Get(0) != nil {
+		r0 = ret.Get(0).(*model.WorkflowSegment)
+	}
+	r1 = ret.Error(1)
+	return r0, r1
+}
+
+func (_mock *MockStore) AttemptCreate(attempt *model.SegmentAttempt) error {
+	ret := _mock.Called(attempt)
+	if len(ret) == 0 {
+		panic("no return value specified for AttemptCreate")
+	}
+	if returnFunc, ok := ret.Get(0).(func(*model.SegmentAttempt) error); ok {
+		return returnFunc(attempt)
+	}
+	return ret.Error(0)
+}
+
+func (_mock *MockStore) AttemptUpdate(attempt *model.SegmentAttempt) error {
+	ret := _mock.Called(attempt)
+	if len(ret) == 0 {
+		panic("no return value specified for AttemptUpdate")
+	}
+	if returnFunc, ok := ret.Get(0).(func(*model.SegmentAttempt) error); ok {
+		return returnFunc(attempt)
+	}
+	return ret.Error(0)
+}
+
+func (_mock *MockStore) AttemptByKey(segmentID int64, key string) (*model.SegmentAttempt, error) {
+	ret := _mock.Called(segmentID, key)
+	if len(ret) == 0 {
+		panic("no return value specified for AttemptByKey")
+	}
+	var r0 *model.SegmentAttempt
+	if returnFunc, ok := ret.Get(0).(func(int64, string) (*model.SegmentAttempt, error)); ok {
+		return returnFunc(segmentID, key)
+	}
+	if ret.Get(0) != nil {
+		r0 = ret.Get(0).(*model.SegmentAttempt)
+	}
+	return r0, ret.Error(1)
+}
+
+func (_mock *MockStore) AttemptList(segmentID int64) ([]*model.SegmentAttempt, error) {
+	ret := _mock.Called(segmentID)
+	if len(ret) == 0 {
+		panic("no return value specified for AttemptList")
+	}
+	var r0 []*model.SegmentAttempt
+	if returnFunc, ok := ret.Get(0).(func(int64) ([]*model.SegmentAttempt, error)); ok {
+		return returnFunc(segmentID)
+	}
+	if ret.Get(0) != nil {
+		r0 = ret.Get(0).([]*model.SegmentAttempt)
+	}
+	return r0, ret.Error(1)
+}
+
+func (_mock *MockStore) DecisionCreate(decision *model.ManualDecision) error {
+	ret := _mock.Called(decision)
+	if len(ret) == 0 {
+		panic("no return value specified for DecisionCreate")
+	}
+	if returnFunc, ok := ret.Get(0).(func(*model.ManualDecision) error); ok {
+		return returnFunc(decision)
+	}
+	return ret.Error(0)
+}
+
+func (_mock *MockStore) AuditCreate(event *model.AuditEvent) error {
+	ret := _mock.Called(event)
+	if len(ret) == 0 {
+		panic("no return value specified for AuditCreate")
+	}
+	if returnFunc, ok := ret.Get(0).(func(*model.AuditEvent) error); ok {
+		return returnFunc(event)
+	}
+	return ret.Error(0)
+}
+
+func (_mock *MockStore) AuditList(repoID int64) ([]*model.AuditEvent, error) {
+	ret := _mock.Called(repoID)
+	if len(ret) == 0 {
+		panic("no return value specified for AuditList")
+	}
+	var r0 []*model.AuditEvent
+	if returnFunc, ok := ret.Get(0).(func(int64) ([]*model.AuditEvent, error)); ok {
+		return returnFunc(repoID)
+	}
+	if ret.Get(0) != nil {
+		r0 = ret.Get(0).([]*model.AuditEvent)
+	}
+	return r0, ret.Error(1)
+}
+
+func (_mock *MockStore) DecisionList(segmentID int64) ([]*model.ManualDecision, error) {
+	ret := _mock.Called(segmentID)
+	if len(ret) == 0 {
+		panic("no return value specified for DecisionList")
+	}
+	var r0 []*model.ManualDecision
+	if returnFunc, ok := ret.Get(0).(func(int64) ([]*model.ManualDecision, error)); ok {
+		return returnFunc(segmentID)
+	}
+	if ret.Get(0) != nil {
+		r0 = ret.Get(0).([]*model.ManualDecision)
+	}
+	return r0, ret.Error(1)
+}
