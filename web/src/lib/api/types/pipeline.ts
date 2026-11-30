@@ -126,6 +126,7 @@ export interface PipelineWorkflow {
   finished?: number;
   agent_id?: number;
   error?: string;
+  depends_on?: string[];
   children?: PipelineStep[];
 }
 
@@ -148,6 +149,7 @@ export interface PipelineStep {
   finished?: number;
   error?: string;
   type?: StepType;
+  depends_on?: string[];
 }
 
 export interface PipelineLog {

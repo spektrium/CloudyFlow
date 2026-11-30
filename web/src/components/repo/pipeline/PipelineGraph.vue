@@ -1,0 +1,191 @@
+<template>
+  <section class="border-wp-background-400 bg-wp-background-100 rounded-lg border">
+    <header class="border-wp-background-400 flex flex-wrap items-center gap-2 border-b px-4 py-3">
+      <span class="text-wp-text-100 text-sm font-medium">{{ $t('repo.pipeline.graph') }}</span>
+      <div class="ml-auto flex items-center gap-2">
+        <div class="border-wp-background-400 flex rounded-md border p-0.5">
+          <button
+            type="button"
+            class="rounded px-2 py-1 text-xs"
+            :class="mode === 'graph' ? 'bg-violet-600 text-white' : 'text-wp-text-100'"
+            :aria-pressed="mode === 'graph'"
+            @click="mode = 'graph'"
+          >
+            {{ $t('repo.pipeline.graph') }}
+          </button>
+          <button
+            type="button"
+            class="rounded px-2 py-1 text-xs"
+            :class="mode === 'list' ? 'bg-violet-600 text-white' : 'text-wp-text-100'"
+            :aria-pressed="mode === 'list'"
+            @click="mode = 'list'"
+          >
+            {{ $t('repo.pipeline.list_view') }}
+          </button>
+        </div>
+        <div class="flex items-center gap-1">
+          <button type="button" class="text-wp-text-100 rounded px-2 py-1 text-xs" @click="zoomOut">
+            {{ $t('repo.pipeline.zoom_out') }}
+          </button>
+          <span class="text-wp-text-alt-100 w-12 text-center text-xs">{{
+            $t('repo.pipeline.zoom_level', { percent: zoomPercent })
+          }}</span>
+          <button type="button" class="text-wp-text-100 rounded px-2 py-1 text-xs" @click="zoomIn">
+            {{ $t('repo.pipeline.zoom_in') }}
+          </button>
+          <button type="button" class="text-wp-text-100 rounded px-2 py-1 text-xs" @click="scale = 1">
+            {{ $t('repo.pipeline.zoom_reset') }}
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <p v-if="layout.nodes.length === 0" class="text-wp-text-alt-100 px-4 py-8 text-sm">
+      {{ $t('repo.pipeline.graph_empty') }}
+    </p>
+
+    <div v-else-if="mode === 'list'" class="divide-wp-background-400 divide-y">
+      <button
+        v-for="node in layout.nodes"
+        :key="node.id"
+        type="button"
+        class="hover:bg-wp-control-neutral-100 flex w-full items-center gap-3 px-4 py-2 text-left"
+        :class="{ 'bg-violet-50 dark:bg-violet-950/40': node.stepPid === selectedStepId }"
+        :disabled="node.stepPid === null"
+        :aria-pressed="node.stepPid === selectedStepId"
+        :title="node.stepPid === null ? $t('repo.pipeline.workflow_pending') : undefined"
+        @click="choose(node.stepPid)"
+      >
+        <PipelineStatusIcon :status="node.status" />
+        <span class="text-wp-text-100 min-w-0 flex-1 truncate text-sm">{{ node.name }}</span>
+        <span class="text-wp-text-alt-100 text-xs">{{ statusLabel(node.status) }}</span>
+      </button>
+    </div>
+
+    <div v-else class="overflow-x-auto p-4">
+      <div class="flex w-max items-stretch gap-3" :style="{ zoom: scale }">
+        <template v-for="(stage, index) in stages" :key="stage.column">
+          <div v-if="index > 0" class="text-wp-text-alt-100 flex items-center" aria-hidden="true">
+            <Icon name="chevron-right" />
+          </div>
+          <div class="w-60 shrink-0 rounded-lg border p-3" :class="stageClass(stage.nodes)">
+            <div class="mb-2 flex items-center justify-between gap-2">
+              <span class="text-wp-text-100 truncate text-sm font-medium">{{ stageTitle(stage) }}</span>
+              <span class="text-wp-text-alt-100 shrink-0 text-xs">{{
+                $t('repo.pipeline.stage_progress', { done: succeeded(stage.nodes), total: stage.nodes.length })
+              }}</span>
+            </div>
+            <div class="flex flex-col gap-2">
+              <button
+                v-for="node in stage.nodes"
+                :key="node.id"
+                type="button"
+                class="bg-wp-background-100 flex items-center gap-2 rounded-md border px-2 py-2 text-left"
+                :class="
+                  node.stepPid === selectedStepId
+                    ? 'border-violet-400 ring-2 ring-violet-500'
+                    : 'border-wp-background-400'
+                "
+                :disabled="node.stepPid === null"
+                :aria-pressed="node.stepPid === selectedStepId"
+                :title="node.stepPid === null ? $t('repo.pipeline.workflow_pending') : undefined"
+                @click="choose(node.stepPid)"
+              >
+                <PipelineStatusIcon :status="node.status" class="shrink-0" />
+                <span class="min-w-0 flex-1">
+                  <span class="text-wp-text-100 block truncate text-sm">{{ node.name }}</span>
+                  <span class="text-wp-text-alt-100 block truncate text-xs">{{ statusLabel(node.status) }}</span>
+                </span>
+                <PipelineStepDuration
+                  v-if="node.stepPid !== null && steps.get(node.stepPid)"
+                  :step="steps.get(node.stepPid)"
+                />
+              </button>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+  </section>
+</template>
+
+<script lang="ts" setup>
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+
+import Icon from '~/components/atomic/Icon.vue';
+import { usePipelineStatusLabel } from '~/compositions/usePipelineStatusLabel';
+import type { Pipeline, PipelineStatus, PipelineStep } from '~/lib/api/types';
+import type { GraphNode, StageGroup } from '~/lib/pipelineGraph';
+import { layoutPipeline, stageGroups } from '~/lib/pipelineGraph';
+
+import PipelineStatusIcon from './PipelineStatusIcon.vue';
+import PipelineStepDuration from './PipelineStepDuration.vue';
+
+const props = defineProps<{
+  pipeline: Pipeline;
+  selectedStepId: number | null;
+}>();
+
+const emit = defineEmits<{
+  select: [stepPid: number];
+}>();
+
+const { t } = useI18n();
+const statusLabel = usePipelineStatusLabel();
+const mode = ref<'graph' | 'list'>('graph');
+const scale = ref(1);
+
+const layout = computed(() => layoutPipeline(props.pipeline));
+const stages = computed(() => stageGroups(layout.value));
+const zoomPercent = computed(() => Math.round(scale.value * 100));
+
+const steps = computed(() => {
+  const map = new Map<number, PipelineStep>();
+  for (const workflow of props.pipeline.workflows ?? []) {
+    for (const step of workflow.children ?? []) {
+      map.set(step.pid, step);
+    }
+  }
+  return map;
+});
+
+function zoomIn() {
+  scale.value = Math.min(1.5, Math.round((scale.value + 0.1) * 10) / 10);
+}
+
+function zoomOut() {
+  scale.value = Math.max(0.7, Math.round((scale.value - 0.1) * 10) / 10);
+}
+
+function choose(stepPid: number | null) {
+  if (stepPid !== null) {
+    emit('select', stepPid);
+  }
+}
+
+function stageTitle(stage: StageGroup) {
+  return stage.workflowName ?? t('repo.pipeline.stage', { n: stage.column + 1 });
+}
+
+function succeeded(nodes: GraphNode[]) {
+  return nodes.filter((node) => node.status === 'success').length;
+}
+
+function stageClass(nodes: GraphNode[]) {
+  if (nodes.some((node) => isFailed(node.status))) {
+    return 'border-red-200 bg-red-50/80 dark:border-red-900/60 dark:bg-red-950/30';
+  }
+  if (nodes.some((node) => node.status === 'running' || node.status === 'started')) {
+    return 'border-sky-200 bg-sky-50/80 dark:border-sky-900/60 dark:bg-sky-950/30';
+  }
+  if (nodes.length > 0 && nodes.every((node) => node.status === 'success' || node.status === 'skipped')) {
+    return 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/20';
+  }
+  return 'border-wp-background-400 bg-wp-background-200/60';
+}
+
+function isFailed(status: PipelineStatus) {
+  return status === 'failure' || status === 'error' || status === 'killed';
+}
+</script>

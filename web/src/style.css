@@ -73,9 +73,9 @@
   --wp-text-200: var(--color-gray-100);
   --wp-text-alt-100: var(--color-gray-400);
 
-  --wp-primary-100: var(--color-int-wp-secondary-200);
-  --wp-primary-200: var(--color-int-wp-secondary-300);
-  --wp-primary-300: var(--color-int-wp-secondary-400);
+  --wp-primary-100: var(--color-int-wp-primary-300);
+  --wp-primary-200: var(--color-int-wp-primary-400);
+  --wp-primary-300: var(--color-int-wp-primary-500);
   --wp-primary-text-100: var(--color-white);
 
   --wp-control-neutral-100: var(--color-int-wp-secondary-400);

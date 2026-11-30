@@ -18,7 +18,14 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/',
     name: 'home',
-    redirect: { name: 'repos' },
+    component: (): Component => import('~/views/Overview.vue'),
+    meta: { authentication: 'required' },
+  },
+  {
+    path: '/pipelines',
+    name: 'pipelines',
+    component: (): Component => import('~/views/Pipelines.vue'),
+    meta: { authentication: 'required' },
   },
   {
     path: '/repos',

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — CloudyFlow
+
+Форк от Woodpecker CI v3, коммит `f268900b824309eafc5af0a7911987697080d0f1`. История upstream ниже сохранена.
+
+- Оболочка с боковой панелью, обзор и список пайплайнов по ленте API.
+- Страница пайплайна: граф и таблица по реальным workflow и step, выбор step открывает существующие логи.
+- Акцент интерфейса сменён с зелёного на фиолетовый. Имя в шапке — CloudyFlow.
+
+# Changelog
+
 ## [3.21.0](https://github.com/woodpecker-ci/woodpecker/releases/tag/v3.21.0) - 2026-11-25
 
 ### ❤️ Thanks to all contributors! ❤️

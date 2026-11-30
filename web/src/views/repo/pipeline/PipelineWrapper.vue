@@ -22,6 +22,12 @@
         <div class="flex min-w-0 content-start gap-2">
           <PipelineStatusIcon :status="pipeline.status" class="flex shrink-0" />
           <span class="shrink-0 text-center">{{ $t('repo.pipeline.pipeline', { pipelineId }) }}</span>
+          <span
+            v-if="pipeline.status === 'blocked'"
+            class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-100"
+          >
+            {{ $t('repo.pipeline.waiting_approval') }}
+          </span>
           <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
           <span class="hidden md:inline-block">-</span>
           <RenderMarkdown
@@ -99,7 +105,7 @@
       </div>
     </template>
 
-    <Tab icon="tray-full" :to="{ name: 'repo-pipeline' }" :title="$t('repo.pipeline.tasks')" />
+    <Tab icon="tray-full" :to="{ name: 'repo-pipeline' }" :title="$t('repo.pipeline.graph')" />
     <Tab
       v-if="errorsTabCount > 0"
       :to="{ name: 'repo-pipeline-errors' }"

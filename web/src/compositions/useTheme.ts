@@ -14,12 +14,12 @@ function updateTheme() {
     document.documentElement.classList.remove('light');
     document.documentElement.classList.add('dark');
     document.documentElement.setAttribute('data-theme', 'dark');
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#242526'); // neutral dark navbar (internal-wp-secondary-400)
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#4c1d95');
   } else {
     document.documentElement.classList.remove('dark');
     document.documentElement.classList.add('light');
     document.documentElement.setAttribute('data-theme', 'light');
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#369943'); // internal-wp-primary-400
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#5b21b6');
   }
 }
 

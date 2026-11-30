@@ -7,12 +7,12 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  --color-int-wp-primary-100: #8ad97f;
-  --color-int-wp-primary-200: #68c464;
-  --color-int-wp-primary-300: #4caf50;
-  --color-int-wp-primary-400: #369943;
-  --color-int-wp-primary-500: #248438;
-  --color-int-wp-primary-600: #166e30;
+  --color-int-wp-primary-100: #ddd6fe;
+  --color-int-wp-primary-200: #8b5cf6;
+  --color-int-wp-primary-300: #7c3aed;
+  --color-int-wp-primary-400: #6d28d9;
+  --color-int-wp-primary-500: #5b21b6;
+  --color-int-wp-primary-600: #4c1d95;
 
   --color-int-wp-secondary-100: #4a4b52;
   --color-int-wp-secondary-200: #3c3d3e;

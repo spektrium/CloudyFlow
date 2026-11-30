@@ -18,7 +18,7 @@
         class="bg-wp-code-100 fixed top-0 left-0 flex w-full flex-row items-center px-4 py-2 md:relative md:top-auto md:left-auto"
       >
         <span class="text-wp-code-text-100 text-base font-bold">
-          <span class="md:display-unset hidden">{{ $t('repo.pipeline.log_title') }}</span>
+          <span class="md:display-unset hidden">{{ heading ?? $t('repo.pipeline.log_title') }}</span>
           <span class="md:hidden">{{ step?.name }}</span>
         </span>
 
@@ -216,6 +216,7 @@ interface LogBlock {
 const props = defineProps<{
   pipeline: Pipeline;
   stepId: number;
+  heading?: string;
 }>();
 
 defineEmits<{
