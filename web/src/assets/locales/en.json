@@ -761,10 +761,13 @@
     "pipelines": "Pipelines",
     "repositories": "Repositories",
     "agents": "Agents",
+    "runners": "Runners",
+    "integrations": "Integrations",
     "queue": "Queue",
     "secrets": "Secrets",
     "settings": "Settings",
     "admin": "Administration",
+    "administration": "Administration",
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar"
   },

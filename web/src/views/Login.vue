@@ -1,5 +1,8 @@
 <template>
-  <main class="flex h-full w-full flex-col items-center justify-center">
+  <main class="relative flex h-full w-full flex-col items-center justify-center">
+    <div class="absolute top-4 right-4">
+      <ThemeSwitch />
+    </div>
     <Error v-if="errorMessage" class="w-full md:w-3xl">
       <span class="whitespace-pre">{{ errorMessage }}</span>
       <span v-if="errorDescription" class="mt-1 whitespace-pre">{{ errorDescription }}</span>
@@ -69,6 +72,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 
 import Button from '~/components/atomic/Button.vue';
+import ThemeSwitch from '~/components/layout/shell/ThemeSwitch.vue';
 import Error from '~/components/atomic/Error.vue';
 import Icon from '~/components/atomic/Icon.vue';
 import TextField from '~/components/form/TextField.vue';

@@ -925,10 +925,13 @@
         "pipelines": "Пайплайны",
         "repositories": "Репозитории",
         "agents": "Агенты",
+        "runners": "Раннеры",
+        "integrations": "Интеграции",
         "queue": "Очередь",
         "secrets": "Секреты",
         "settings": "Настройки",
         "admin": "Администрирование",
+        "administration": "Администрирование",
         "collapse": "Свернуть панель",
         "expand": "Развернуть панель"
     },

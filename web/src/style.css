@@ -58,6 +58,9 @@
 
   --wp-link-100: var(--color-blue-600);
   --wp-link-200: var(--color-blue-700);
+
+  --wp-nav-active: #ede9fe;
+  --wp-nav-active-text: #5b21b6;
 }
 
 :root[data-theme='dark'] {
@@ -117,6 +120,9 @@
 
   --wp-link-100: var(--color-blue-400);
   --wp-link-200: var(--color-blue-500);
+
+  --wp-nav-active: #3b0764;
+  --wp-nav-active-text: #e9d5ff;
 }
 
 html,

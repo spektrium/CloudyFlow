@@ -4,25 +4,27 @@
       class="border-wp-background-400 bg-wp-background-100 hidden shrink-0 flex-col border-r md:flex"
       :class="collapsed ? 'w-16' : 'w-60'"
     >
-      <div class="text-wp-text-alt-100 px-4 pt-4 pb-2 text-xs font-medium tracking-wide uppercase">
-        <span v-if="!collapsed">{{ $t('shell.workspace') }}</span>
-      </div>
-      <nav class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2">
-        <router-link
-          v-for="item in items"
-          :key="item.id"
-          :to="item.to"
-          :title="item.label"
-          class="flex items-center gap-2 rounded-md px-2 py-2 text-sm"
-          :class="
-            isActive(item.id)
-              ? 'bg-violet-100 text-violet-800 dark:bg-violet-950/50 dark:text-violet-100'
-              : 'text-wp-text-100 hover:bg-wp-control-neutral-100'
-          "
-        >
-          <Icon :name="item.icon" class="shrink-0" />
-          <span v-if="!collapsed" class="truncate">{{ item.label }}</span>
-        </router-link>
+      <nav class="font-shell flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-shell">
+        <template v-for="section in sections" :key="section.id">
+          <div class="text-wp-text-alt-100 px-shell pt-4 pb-2 text-xs font-medium tracking-wide uppercase">
+            <span v-if="!collapsed">{{ section.label }}</span>
+          </div>
+          <router-link
+            v-for="item in section.items"
+            :key="item.id"
+            :to="item.to"
+            :title="item.label"
+            class="flex items-center gap-2 rounded-md px-shell py-2 text-shell"
+            :class="
+              isActive(item.id)
+                ? 'bg-wp-nav-active text-wp-nav-active-text'
+                : 'text-wp-text-100 hover:bg-wp-control-neutral-100'
+            "
+          >
+            <Icon :name="item.icon" class="shrink-0" />
+            <span v-if="!collapsed" class="truncate">{{ item.label }}</span>
+          </router-link>
+        </template>
       </nav>
       <button
         type="button"
@@ -42,6 +44,7 @@
           <span>{{ $t('shell.product') }}</span>
         </router-link>
         <div class="ml-auto flex items-center gap-2">
+          <ThemeSwitch />
           <a
             v-if="enableSwagger"
             class="hidden rounded-md px-2 py-1 text-sm hover:bg-white/10 sm:inline"
@@ -84,9 +87,12 @@ import useConfig from '~/compositions/useConfig';
 import useUserConfig from '~/compositions/useUserConfig';
 
 import ActivePipelines from '../header/ActivePipelines.vue';
+import { shellNav } from './shellNav';
+import ThemeSwitch from './ThemeSwitch.vue';
 
 interface NavItem {
   id: string;
+  section: 'workspace' | 'administration';
   label: string;
   icon: IconNames;
   to: RouteLocationRaw;
@@ -101,32 +107,37 @@ const collapsed = useStorage('cloudyflow:sidebar-collapsed', false);
 const { enableSwagger, rootPath, userRegisteredAgents } = config;
 const apiUrl = `${rootPath ?? ''}/swagger/index.html`;
 
-const items = computed<NavItem[]>(() => {
-  if (!user) {
-    return [];
-  }
+const presentation: Record<string, { label: string; icon: IconNames }> = {
+  overview: { label: 'shell.overview', icon: 'info' },
+  repositories: { label: 'shell.repositories', icon: 'repo' },
+  pipelines: { label: 'shell.pipelines', icon: 'list-group' },
+  secrets: { label: 'shell.secrets', icon: 'secret' },
+  settings: { label: 'shell.settings', icon: 'settings-outline' },
+  agents: { label: 'shell.runners', icon: 'agent' },
+  forges: { label: 'shell.integrations', icon: 'forge' },
+  queue: { label: 'shell.queue', icon: 'tray-full' },
+  admin: { label: 'shell.admin', icon: 'settings' },
+};
 
-  const entries: NavItem[] = [
-    { id: 'overview', label: t('shell.overview'), icon: 'info', to: { name: 'home' } },
-    { id: 'repositories', label: t('shell.repositories'), icon: 'repo', to: { name: 'repos' } },
-    { id: 'pipelines', label: t('shell.pipelines'), icon: 'list-group', to: { name: 'pipelines' } },
-    { id: 'secrets', label: t('shell.secrets'), icon: 'secret', to: { name: 'user-secrets' } },
+const items = computed<NavItem[]>(() =>
+  shellNav(user ?? undefined, userRegisteredAgents).map((item) => ({
+    id: item.id,
+    section: item.section,
+    label: t(presentation[item.id].label),
+    icon: presentation[item.id].icon,
+    to: item.to,
+  })),
+);
+
+const sections = computed(() => {
+  const groups: { id: 'workspace' | 'administration'; label: string; items: NavItem[] }[] = [
+    { id: 'workspace', label: t('shell.workspace'), items: [] },
+    { id: 'administration', label: t('shell.administration'), items: [] },
   ];
-
-  if (user.admin || userRegisteredAgents) {
-    entries.push({
-      id: 'agents',
-      label: t('shell.agents'),
-      icon: 'agent',
-      to: { name: user.admin ? 'admin-settings-agents' : 'user-agents' },
-    });
+  for (const item of items.value) {
+    groups.find((group) => group.id === item.section)?.items.push(item);
   }
-  if (user.admin) {
-    entries.push({ id: 'queue', label: t('shell.queue'), icon: 'tray-full', to: { name: 'admin-settings-queue' } });
-    entries.push({ id: 'admin', label: t('shell.admin'), icon: 'settings', to: { name: 'admin-settings' } });
-  }
-  entries.push({ id: 'settings', label: t('shell.settings'), icon: 'settings-outline', to: { name: 'user' } });
-  return entries;
+  return groups.filter((group) => group.items.length > 0);
 });
 
 function isActive(id: string) {
@@ -154,11 +165,19 @@ function isActive(id: string) {
   if (id === 'agents') {
     return name === 'user-agents' || name === 'admin-settings-agents';
   }
+  if (id === 'forges') {
+    return name.startsWith('admin-settings-forges');
+  }
   if (id === 'queue') {
     return name === 'admin-settings-queue';
   }
   if (id === 'admin') {
-    return name.startsWith('admin-') && name !== 'admin-settings-agents' && name !== 'admin-settings-queue';
+    return (
+      name.startsWith('admin-') &&
+      name !== 'admin-settings-agents' &&
+      name !== 'admin-settings-queue' &&
+      !name.startsWith('admin-settings-forges')
+    );
   }
   if (id === 'settings') {
     return name === 'user' || (name.startsWith('user-') && name !== 'user-secrets' && name !== 'user-agents');

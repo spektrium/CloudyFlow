@@ -1,12 +1,21 @@
 import { useColorMode } from '@vueuse/core';
 import { watch } from 'vue';
 
+const storageKey = 'cloudyflow:theme';
+const previousKey = 'woodpecker:theme';
+if (typeof localStorage !== 'undefined' && localStorage.getItem(storageKey) === null) {
+  const previous = localStorage.getItem(previousKey);
+  if (previous === 'light' || previous === 'dark' || previous === 'auto') {
+    localStorage.setItem(storageKey, previous);
+  }
+}
+
 const {
   store: storeTheme,
   state: resolvedTheme,
   system: systemTheme,
 } = useColorMode({
-  storageKey: 'woodpecker:theme',
+  storageKey,
 });
 
 function updateTheme() {
