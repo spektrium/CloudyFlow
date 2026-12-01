@@ -53,6 +53,7 @@ type fifo struct {
 	queuedIDs     map[string]struct{} // reused by filterWaiting as scratchpad to have less gc
 	extension     time.Duration
 	paused        bool
+	keepExpired   func(*model.Task) bool
 }
 
 // processTimeInterval is the time till the queue rearranges things,
@@ -79,6 +80,20 @@ func NewMemoryQueue(ctx context.Context, taskTimeout time.Duration) Queue {
 	}
 	go q.process()
 	return q
+}
+
+// SetExpirePolicy installs the decision for an expired lease.
+// The function runs without the queue lock. Nil resubmits every expired task.
+// The policy must be set before tasks are restored into the queue.
+func SetExpirePolicy(q Queue, fn func(*model.Task) bool) {
+	switch item := q.(type) {
+	case *fifo:
+		item.Lock()
+		item.keepExpired = fn
+		item.Unlock()
+	case *persistentQueue:
+		SetExpirePolicy(item.Queue, fn)
+	}
 }
 
 // PushAtOnce pushes multiple tasks to the tail of this queue.
@@ -430,14 +445,45 @@ func taskOrderCompare(a, b *model.Task) int {
 }
 
 func (q *fifo) resubmitExpiredPipelines() {
-	for taskID, taskState := range q.running {
+	due := make([]*entry, 0)
+	for _, taskState := range q.running {
 		if time.Now().After(taskState.deadline) {
-			log.Info().Str("task_id", taskID).Msg("queue: resubmitting expired task")
-			taskState.error = ErrTaskExpired
-			q.pending.PushFront(taskState.item)
-			delete(q.running, taskID)
-			close(taskState.done)
+			due = append(due, taskState)
 		}
+	}
+	if len(due) == 0 {
+		return
+	}
+	rerun := map[string]bool{}
+	if q.keepExpired != nil {
+		q.Unlock()
+		for _, taskState := range due {
+			if taskState.item != nil {
+				rerun[taskState.item.ID] = q.keepExpired(taskState.item)
+			}
+		}
+		q.Lock()
+	}
+	for _, taskState := range due {
+		if taskState.item == nil {
+			continue
+		}
+		current := q.running[taskState.item.ID]
+		if current == nil || !time.Now().After(current.deadline) {
+			continue
+		}
+		if q.keepExpired != nil && !rerun[taskState.item.ID] {
+			log.Info().Str("task_id", taskState.item.ID).Msg("queue: expired task is not queued again")
+			current.error = ErrAgentLost
+			delete(q.running, taskState.item.ID)
+			close(current.done)
+			continue
+		}
+		log.Info().Str("task_id", taskState.item.ID).Msg("queue: resubmitting expired task")
+		current.error = ErrTaskExpired
+		q.pending.PushFront(current.item)
+		delete(q.running, taskState.item.ID)
+		close(current.done)
 	}
 }
 

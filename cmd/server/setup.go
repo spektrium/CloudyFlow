@@ -111,6 +111,13 @@ func setupStore(ctx context.Context, c *cli.Command) (store.Store, error) {
 	if expired > 0 {
 		log.Info().Int("segments", expired).Msg("canceled waiting segments whose timeout elapsed")
 	}
+	lost, err := pipeline.CloseLostAgents(store, time.Now())
+	if err != nil {
+		return nil, fmt.Errorf("could not close segments whose agent was lost: %w", err)
+	}
+	if lost > 0 {
+		log.Info().Int("segments", lost).Msg("closed segments whose commands had started and whose agent was lost")
+	}
 
 	return store, nil
 }
@@ -129,6 +136,9 @@ func setupQueue(ctx context.Context, c *cli.Command, s store.Store) (queue.Queue
 		Backend:     queue.TypeMemory,
 		Store:       s,
 		TaskTimeout: c.Duration("task-timeout"),
+		KeepExpired: func(task *model.Task) bool {
+			return pipeline.KeepExpiredTask(s, task, time.Now())
+		},
 	})
 }
 

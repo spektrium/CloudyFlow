@@ -20,6 +20,7 @@
 | Play, skip, cancel, retry и timeout ожидания | Tested | `server/api/segment.go`, `server/pipeline/play.go`. Sqlite, `go test -tags "test sqlite"` |
 | Запись audit для play, skip, cancel, retry, timeout и отказа protected | Tested | миграция `035` `add-audit-events`. Экрана нет |
 | Кнопка play и skip ожидающего сегмента | Tested | `web/src/components/repo/pipeline/PipelineWaiting.vue`. Диалог inputs, secret как password |
+| Рестарт `waiting` и потеря агента после начатых команд | Tested | `server/pipeline/agent_lost.go`. Sqlite `TestSegmentRestartAndLostAgent`. MySQL и Postgres не проверялись. Живой процесс не перезапускали |
 | Архив workspace между сегментами | Tested | `server/services/storage`, `pipeline/workspace`. Общий каталог `WOODPECKER_STORAGE_PATH`. Docker и Kubernetes каталог не отдают и такой сегмент завершают ошибкой |
 | Таблицы сегментов и восстановление `waiting` без повторной постановки в очередь | Tested | миграция `034` `add-workflow-segments`. Sqlite в контейнере с CGO. MySQL и Postgres не проверялись |
 | Артефакты, кеш, environments, RBAC, audit | Not started | `KNOWN_LIMITATIONS.md` |

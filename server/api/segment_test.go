@@ -30,6 +30,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
+	"go.woodpecker-ci.org/woodpecker/v3/server/pipeline"
 	"go.woodpecker-ci.org/woodpecker/v3/server/store"
 )
 
@@ -238,6 +239,166 @@ func TestSegmentPlaySkipCancelAndTimeout(t *testing.T) {
 }
 
 var segmentFixtures int
+
+func TestSegmentRestartAndLostAgent(t *testing.T) {
+	s := newTestStore(t)
+	now := time.Unix(1_800_000_000, 0)
+
+	t.Run("startup leaves a waiting segment unqueued", func(t *testing.T) {
+		repo, pl, rows := seedSegments(t, s, []*model.WorkflowSegment{
+			{Position: 0, Kind: model.SegmentKindApproval, State: model.SegmentStateWaiting, Blocking: true, StepNames: []string{"approve"}},
+		})
+		startupSegments(t, s, now)
+		rec := getSegments(t, s, repo, pl)
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		assert.Contains(t, rec.Body.String(), `"state":"waiting"`)
+		got := segmentByPosition(t, s, pl.ID, 0)
+		assert.Equal(t, model.SegmentStateWaiting, got.State)
+		assert.Zero(t, got.Attempt)
+		attempts, err := s.AttemptList(rows[0].ID)
+		require.NoError(t, err)
+		assert.Empty(t, attempts)
+		tasks, err := s.TaskList()
+		require.NoError(t, err)
+		for _, task := range tasks {
+			assert.NotEqual(t, model.SegmentTaskID(rows[0].WorkflowID, rows[0].ID, 1), task.ID)
+		}
+		assert.NotEqual(t, model.StatusSuccess, reloadPipeline(t, s, pl.ID).Status)
+	})
+
+	t.Run("an automatic segment keeps the lease path and is not marked success", func(t *testing.T) {
+		_, pl, rows := seedSegments(t, s, []*model.WorkflowSegment{
+			{Position: 0, Kind: model.SegmentKindAuto, State: model.SegmentStateRunning, Blocking: true, Attempt: 1, StepNames: []string{"plan"}},
+		})
+		pl.Status = model.StatusRunning
+		require.NoError(t, s.UpdatePipeline(pl))
+		require.NoError(t, s.AttemptCreate(&model.SegmentAttempt{
+			SegmentID: rows[0].ID, Number: 1, State: model.SegmentStateRunning,
+		}))
+		require.NoError(t, pipeline.NoteCommandsStarted(s, rows[0].ID, 1, "plan"))
+		taskID := model.SegmentTaskID(rows[0].WorkflowID, rows[0].ID, 1)
+		require.NoError(t, s.TaskInsert(&model.Task{ID: taskID, PipelineID: pl.ID, AgentID: 4}))
+		startupSegments(t, s, now)
+		got := segmentByPosition(t, s, pl.ID, 0)
+		assert.Equal(t, model.SegmentStateRunning, got.State)
+		assert.NotEqual(t, model.StatusSuccess, reloadPipeline(t, s, pl.ID).Status)
+		tasks, err := s.TaskList()
+		require.NoError(t, err)
+		assert.Contains(t, taskIDs(tasks), taskID)
+		assert.True(t, pipeline.KeepExpiredTask(s, &model.Task{ID: taskID}, now))
+	})
+
+	t.Run("commands that already started after approval are not run again", func(t *testing.T) {
+		repo, pl, rows := seedSegments(t, s, []*model.WorkflowSegment{
+			{Position: 0, Kind: model.SegmentKindApproval, State: model.SegmentStateSuccess, Blocking: true, StepNames: []string{"approve"}},
+			{Position: 1, Kind: model.SegmentKindAuto, State: model.SegmentStateRunning, Blocking: true, Attempt: 1, DependsOn: []int{0}, StepNames: []string{"deploy"}},
+			{Position: 2, Kind: model.SegmentKindAuto, State: model.SegmentStatePending, Blocking: true, DependsOn: []int{1}, StepNames: []string{"notify"}},
+		})
+		pl.Status = model.StatusRunning
+		require.NoError(t, s.UpdatePipeline(pl))
+		require.NoError(t, s.AttemptCreate(&model.SegmentAttempt{
+			SegmentID: rows[1].ID, Number: 1, State: model.SegmentStateRunning,
+		}))
+		require.NoError(t, pipeline.NoteCommandsStarted(s, rows[1].ID, 1, "clone"))
+		require.NoError(t, pipeline.NoteCommandsStarted(s, rows[1].ID, 1, "deploy"))
+		taskID := model.SegmentTaskID(rows[1].WorkflowID, rows[1].ID, 1)
+		require.NoError(t, s.TaskInsert(&model.Task{ID: taskID, PipelineID: pl.ID, AgentID: 4}))
+
+		assert.False(t, pipeline.KeepExpiredTask(s, &model.Task{ID: taskID}, now))
+		got := segmentByPosition(t, s, pl.ID, 1)
+		assert.Equal(t, model.SegmentStateError, got.State)
+		assert.Equal(t, pipeline.ReasonAgentLost, got.Reason)
+		assert.Contains(t, got.Error, "may have finished")
+		assert.Equal(t, model.SegmentStateSkipped, segmentByPosition(t, s, pl.ID, 2).State)
+		assert.Equal(t, model.StatusFailure, reloadPipeline(t, s, pl.ID).Status)
+		tasks, err := s.TaskList()
+		require.NoError(t, err)
+		assert.NotContains(t, taskIDs(tasks), taskID)
+		attempts, err := s.AttemptList(rows[1].ID)
+		require.NoError(t, err)
+		require.Len(t, attempts, 1)
+		assert.True(t, attempts[0].StartedCommands)
+		assert.Equal(t, model.SegmentStateError, attempts[0].State)
+
+		rec := getSegments(t, s, repo, pl)
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		assert.Contains(t, rec.Body.String(), `"reason":"agent_lost"`)
+		assert.Contains(t, rec.Body.String(), "may have finished")
+		events, err := s.AuditList(repo.ID)
+		require.NoError(t, err)
+		require.Len(t, events, 1)
+		assert.Equal(t, pipeline.ReasonAgentLost, events[0].Action)
+		assert.Zero(t, events[0].ActorUserID)
+
+		again := callSegment(t, s, repo, pl, true, strItoa(rows[1].ID), "play-after-error", map[string]any{}, PlaySegment)
+		assert.Equal(t, http.StatusConflict, again.Code, again.Body.String())
+		retried := callSegment(t, s, repo, pl, true, strItoa(rows[1].ID), "retry-1", map[string]any{}, RetrySegment)
+		require.Equal(t, http.StatusOK, retried.Code, retried.Body.String())
+		retriedAgain := callSegment(t, s, repo, pl, true, strItoa(rows[1].ID), "retry-1", map[string]any{}, RetrySegment)
+		require.Equal(t, http.StatusOK, retriedAgain.Code, retriedAgain.Body.String())
+		queued := segmentByPosition(t, s, pl.ID, 1)
+		assert.Equal(t, model.SegmentStateQueued, queued.State)
+		assert.Equal(t, 2, queued.Attempt)
+		assert.Empty(t, queued.Reason)
+		attempts, err = s.AttemptList(rows[1].ID)
+		require.NoError(t, err)
+		assert.Len(t, attempts, 2)
+	})
+
+	t.Run("a played segment whose commands have not started stays for the lease", func(t *testing.T) {
+		_, pl, rows := seedSegments(t, s, []*model.WorkflowSegment{
+			{Position: 0, Kind: model.SegmentKindApproval, State: model.SegmentStateSuccess, Blocking: true},
+			{Position: 1, Kind: model.SegmentKindManual, State: model.SegmentStateRunning, Blocking: true, Attempt: 1, DependsOn: []int{0}, StepNames: []string{"apply"}},
+		})
+		require.NoError(t, s.AttemptCreate(&model.SegmentAttempt{
+			SegmentID: rows[1].ID, Number: 1, State: model.SegmentStateRunning,
+		}))
+		taskID := model.SegmentTaskID(rows[1].WorkflowID, rows[1].ID, 1)
+		require.NoError(t, s.TaskInsert(&model.Task{ID: taskID, PipelineID: pl.ID, AgentID: 4}))
+		startupSegments(t, s, now)
+		assert.Equal(t, model.SegmentStateRunning, segmentByPosition(t, s, pl.ID, 1).State)
+		assert.NotEqual(t, model.StatusSuccess, reloadPipeline(t, s, pl.ID).Status)
+		tasks, err := s.TaskList()
+		require.NoError(t, err)
+		assert.Contains(t, taskIDs(tasks), taskID)
+	})
+
+	t.Run("play after success does not create a second attempt", func(t *testing.T) {
+		repo, pl, rows := seedSegments(t, s, []*model.WorkflowSegment{
+			{Position: 0, Kind: model.SegmentKindApproval, State: model.SegmentStateWaiting, Blocking: true, StepNames: []string{"approve"}},
+		})
+		played := callSegment(t, s, repo, pl, true, strItoa(rows[0].ID), "once", map[string]any{}, PlaySegment)
+		require.Equal(t, http.StatusOK, played.Code, played.Body.String())
+		again := callSegment(t, s, repo, pl, true, strItoa(rows[0].ID), "twice", map[string]any{}, PlaySegment)
+		assert.Equal(t, http.StatusConflict, again.Code, again.Body.String())
+		startupSegments(t, s, now)
+		assert.Equal(t, model.SegmentStateSuccess, segmentByPosition(t, s, pl.ID, 0).State)
+		attempts, err := s.AttemptList(rows[0].ID)
+		require.NoError(t, err)
+		assert.Len(t, attempts, 1)
+	})
+}
+
+func startupSegments(t *testing.T, s store.Store, now time.Time) {
+	t.Helper()
+	waiting, err := s.SegmentListByState(model.SegmentStateWaiting)
+	require.NoError(t, err)
+	_ = model.WaitingSegments(waiting)
+	_, err = pipeline.ExpireWaiting(s, now)
+	require.NoError(t, err)
+	_, err = pipeline.CloseLostAgents(s, now)
+	require.NoError(t, err)
+}
+
+func taskIDs(tasks []*model.Task) []string {
+	ids := make([]string, 0, len(tasks))
+	for _, task := range tasks {
+		if task != nil {
+			ids = append(ids, task.ID)
+		}
+	}
+	return ids
+}
 
 func seedSegments(t *testing.T, s store.Store, segments []*model.WorkflowSegment) (*model.Repo, *model.Pipeline, []*model.WorkflowSegment) {
 	t.Helper()

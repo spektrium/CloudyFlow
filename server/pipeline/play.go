@@ -41,6 +41,9 @@ const (
 	ReasonTimeout = "timeout"
 	// ReasonCanceled is stored when a person cancels a wait.
 	ReasonCanceled = "canceled"
+	// ReasonAgentLost is stored when a played attempt already started
+	// commands and the agent disappeared. The state is error.
+	ReasonAgentLost = "agent_lost"
 )
 
 // StatusError is an HTTP failure that uses the existing text response style.
@@ -248,6 +251,7 @@ func applyAction(rows []*model.WorkflowSegment, current *model.WorkflowSegment, 
 		current.Attempt = number
 		current.State = model.SegmentStateQueued
 		current.Error = ""
+		current.Reason = ""
 		current.Finished = 0
 		current.Started = req.Now.Unix()
 		return &SegmentFinish{Updated: []*model.WorkflowSegment{current}}, nil

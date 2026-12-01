@@ -39,6 +39,9 @@ var (
 	// ErrTaskExpired indicates a running task exceeded its lease/deadline and was resubmitted.
 	ErrTaskExpired = errors.New("queue: task expired")
 
+	// ErrAgentLost indicates a running task exceeded its lease and must not be queued again.
+	ErrAgentLost = errors.New("queue: agent lost")
+
 	// ErrWorkerKicked worker of an agent got kicked.
 	ErrWorkerKicked = errors.New("worker was kicked")
 )
@@ -152,6 +155,9 @@ type Config struct {
 	// TaskTimeout is the lease of a running task, renewed by agents via Extend.
 	// Zero uses the default, shorter values are rejected.
 	TaskTimeout time.Duration
+	// KeepExpired reports whether an expired running task may be queued again.
+	// Nil keeps every expired task in the queue. False drops that task.
+	KeepExpired func(*model.Task) bool
 }
 
 // Queue type.
@@ -172,6 +178,7 @@ func New(ctx context.Context, config Config) (Queue, error) {
 	switch config.Backend {
 	case TypeMemory:
 		q = NewMemoryQueue(ctx, config.TaskTimeout)
+		SetExpirePolicy(q, config.KeepExpired)
 		if config.Store != nil {
 			q = WithTaskStore(ctx, q, config.Store)
 		}

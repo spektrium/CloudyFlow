@@ -1638,6 +1638,66 @@ func TestShouldRunLogic(t *testing.T) {
 	})
 }
 
+func TestFifoExpiredTaskStaysOutWhenItMustNotRunAgain(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	q := NewMemoryQueue(ctx, 200*time.Millisecond).(*fifo)
+	SetExpirePolicy(q, func(*model.Task) bool { return false })
+	require.NoError(t, q.PushAtOnce(ctx, []*model.Task{{ID: "9:4:1"}}))
+	waitForProcess()
+	got, err := q.Poll(ctx, 1, filterFnTrue)
+	require.NoError(t, err)
+	errCh := make(chan error, 1)
+	go func() { errCh <- q.Wait(ctx, got.ID) }()
+	waitUntil(t, func() bool {
+		info := q.Info(ctx)
+		return len(info.Running) == 0 && len(info.Pending) == 0
+	})
+	select {
+	case err := <-errCh:
+		require.ErrorIs(t, err, ErrAgentLost)
+	case <-time.After(time.Second):
+		t.Fatal("wait did not return")
+	}
+}
+
+func TestFifoExpiredTaskReturnsToTheQueue(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	q := NewMemoryQueue(ctx, 200*time.Millisecond).(*fifo)
+	SetExpirePolicy(q, func(*model.Task) bool { return true })
+	require.NoError(t, q.PushAtOnce(ctx, []*model.Task{{ID: "8"}}))
+	waitForProcess()
+	got, err := q.Poll(ctx, 1, filterFnTrue)
+	require.NoError(t, err)
+	errCh := make(chan error, 1)
+	go func() { errCh <- q.Wait(ctx, got.ID) }()
+	waitUntil(t, func() bool {
+		info := q.Info(ctx)
+		return len(info.Running) == 0 && len(info.Pending) == 1
+	})
+	select {
+	case err := <-errCh:
+		require.ErrorIs(t, err, ErrTaskExpired)
+	case <-time.After(time.Second):
+		t.Fatal("wait did not return")
+	}
+}
+
+func waitUntil(t *testing.T, ready func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		if ready() {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for the queue")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
 func findTaskByAgent(tasks map[string]int64, agentID int64) string {
 	for taskID, aid := range tasks {
 		if aid == agentID {

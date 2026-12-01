@@ -213,6 +213,11 @@ func (s *RPC) Update(c context.Context, strWorkflowID string, state rpc.StepStat
 	if err := pipeline.UpdateStepStatus(c, s.store, step, state); err != nil {
 		log.Error().Err(err).Msg("rpc.update: cannot update step")
 	}
+	if _, segmentID, attemptNo, ok := model.ParseSegmentTask(strWorkflowID); ok && state.Started != 0 && !state.Skipped {
+		if err := pipeline.NoteCommandsStarted(s.store, segmentID, attemptNo, step.Name); err != nil {
+			log.Error().Err(err).Msg("rpc.update: cannot record that commands started")
+		}
+	}
 
 	if metric.FailurePipelineStepInfoCount != nil &&
 		state.Exited &&
