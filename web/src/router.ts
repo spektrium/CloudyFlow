@@ -286,6 +286,16 @@ const routes: RouteRecordRaw[] = [
         component: (): Component => import('~/views/admin/AdminQueue.vue'),
       },
       {
+        path: 'features',
+        name: 'admin-settings-features',
+        component: (): Component => import('~/views/admin/AdminFeatures.vue'),
+      },
+      {
+        path: 'preview',
+        name: 'admin-preview',
+        component: (): Component => import('~/views/admin/AdminPreview.vue'),
+      },
+      {
         path: 'forges',
         component: (): Component => import('~/views/RouterView.vue'),
         props: true,

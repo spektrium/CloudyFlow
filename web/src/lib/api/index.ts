@@ -4,6 +4,8 @@ import type {
   Agent,
   Cron,
   ExtensionSettings,
+  Feature,
+  FeatureUse,
   Forge,
   ForgeDelivery,
   Org,
@@ -435,6 +437,18 @@ export default class WoodpeckerClient extends ApiClient {
 
   async deleteOrgAgent(orgId: number, agentId: number): Promise<unknown> {
     return this._delete(`/api/orgs/${orgId}/agents/${agentId}`);
+  }
+
+  async getFeatures(): Promise<Feature[] | null> {
+    return this._get('/api/features') as Promise<Feature[] | null>;
+  }
+
+  async updateFeature(key: string, enabled: boolean): Promise<Feature> {
+    return this._patch(`/api/features/${key}`, { enabled }) as Promise<Feature>;
+  }
+
+  async useFeature(key: string): Promise<FeatureUse> {
+    return this._get(`/api/features/${key}/use`) as Promise<FeatureUse>;
   }
 
   async getForges(opts?: PaginationOptions): Promise<Forge[] | null> {

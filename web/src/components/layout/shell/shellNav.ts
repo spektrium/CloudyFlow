@@ -12,7 +12,11 @@ export interface ShellUser {
 
 // shellNav lists only pages that already have a route and data.
 // Environments, artifacts and analytics stay out until their packages exist.
-export function shellNav(user: ShellUser | undefined, userRegisteredAgents: boolean): ShellNavItem[] {
+export function shellNav(
+  user: ShellUser | undefined,
+  userRegisteredAgents: boolean,
+  designPreview = false,
+): ShellNavItem[] {
   if (!user) {
     return [];
   }
@@ -34,8 +38,12 @@ export function shellNav(user: ShellUser | undefined, userRegisteredAgents: bool
       { id: 'agents', section: 'administration', to: { name: 'admin-settings-agents' } },
       { id: 'forges', section: 'administration', to: { name: 'admin-settings-forges' } },
       { id: 'queue', section: 'administration', to: { name: 'admin-settings-queue' } },
-      { id: 'admin', section: 'administration', to: { name: 'admin-settings' } },
+      { id: 'features', section: 'administration', to: { name: 'admin-settings-features' } },
     );
+    if (designPreview) {
+      items.push({ id: 'preview', section: 'administration', to: { name: 'admin-preview' } });
+    }
+    items.push({ id: 'admin', section: 'administration', to: { name: 'admin-settings' } });
   }
 
   return items;

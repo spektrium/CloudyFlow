@@ -12,6 +12,7 @@
     <Tab icon="agent" :to="{ name: 'admin-settings-agents' }" :title="$t('admin.settings.agents.agents')" />
     <Tab icon="tray-full" :to="{ name: 'admin-settings-queue' }" :title="$t('admin.settings.queue.queue')" />
     <Tab icon="forge" :to="{ name: 'admin-settings-forges' }" :title="$t('forges')" />
+    <Tab icon="puzzle" :to="{ name: 'admin-settings-features' }" :title="$t('features.title')" />
 
     <router-view />
   </Scaffold>

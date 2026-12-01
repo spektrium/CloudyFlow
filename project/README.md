@@ -18,7 +18,7 @@
 10. [08-ui-reference.md](08-ui-reference.md) — эталонные экраны и что с них брать.
 11. [09-security-and-constraints.md](09-security-and-constraints.md) — угрозы, секреты, поставка.
 12. [10-verification.md](10-verification.md) — как проверять, включая 20 обязательных сценариев ТЗ.
-13. [12-platform-foundation.md](12-platform-foundation.md) — локальный вход, несколько Git-подключений, регистрация раннеров и оболочка. F1–F4 сделаны, дальше F5.
+13. [12-platform-foundation.md](12-platform-foundation.md) — локальный вход, несколько Git-подключений, регистрация раннеров и оболочка. F1–F5 сделаны, дальше F6.
 
 ## Статусы
 

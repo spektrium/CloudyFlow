@@ -19,10 +19,19 @@ describe('shellNav', () => {
       'agents',
       'forges',
       'queue',
+      'features',
       'admin',
     ]);
     expect(items.find((item) => item.id === 'forges')?.to).toEqual({ name: 'admin-settings-forges' });
     expect(items.find((item) => item.id === 'agents')?.to).toEqual({ name: 'admin-settings-agents' });
+  });
+
+  it('hides the design preview until an administrator enables it', () => {
+    const without = shellNav({ admin: true }, false).map((item) => item.id);
+    const withPreview = shellNav({ admin: true }, false, true).map((item) => item.id);
+    expect(without).not.toContain('preview');
+    expect(withPreview).toContain('preview');
+    expect(shellNav({ admin: false }, false, true).map((item) => item.id)).not.toContain('preview');
   });
 
   it('lets a non-admin open only their own runners', () => {

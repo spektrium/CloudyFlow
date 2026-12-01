@@ -74,7 +74,7 @@
 
 <script lang="ts" setup>
 import { useStorage } from '@vueuse/core';
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { RouteLocationRaw } from 'vue-router';
 import { useRoute } from 'vue-router';
@@ -82,6 +82,7 @@ import { useRoute } from 'vue-router';
 import Button from '~/components/atomic/Button.vue';
 import Icon from '~/components/atomic/Icon.vue';
 import type { IconNames } from '~/components/atomic/Icon.vue';
+import useApiClient from '~/compositions/useApiClient';
 import useAuthentication from '~/compositions/useAuthentication';
 import useConfig from '~/compositions/useConfig';
 import useUserConfig from '~/compositions/useUserConfig';
@@ -103,28 +104,61 @@ const route = useRoute();
 const config = useConfig();
 const userConfig = useUserConfig();
 const { user } = useAuthentication();
+const apiClient = useApiClient();
+const designPreview = ref(false);
 const collapsed = useStorage('cloudyflow:sidebar-collapsed', false);
 const { enableSwagger, rootPath, userRegisteredAgents } = config;
 const apiUrl = `${rootPath ?? ''}/swagger/index.html`;
 
-const presentation: Record<string, { label: string; icon: IconNames }> = {
-  overview: { label: 'shell.overview', icon: 'info' },
-  repositories: { label: 'shell.repositories', icon: 'repo' },
-  pipelines: { label: 'shell.pipelines', icon: 'list-group' },
-  secrets: { label: 'shell.secrets', icon: 'secret' },
-  settings: { label: 'shell.settings', icon: 'settings-outline' },
-  agents: { label: 'shell.runners', icon: 'agent' },
-  forges: { label: 'shell.integrations', icon: 'forge' },
-  queue: { label: 'shell.queue', icon: 'tray-full' },
-  admin: { label: 'shell.admin', icon: 'settings' },
+const icons: Record<string, IconNames> = {
+  overview: 'info',
+  repositories: 'repo',
+  pipelines: 'list-group',
+  secrets: 'secret',
+  settings: 'settings-outline',
+  agents: 'agent',
+  forges: 'forge',
+  queue: 'tray-full',
+  features: 'puzzle',
+  preview: 'info',
+  admin: 'settings',
 };
 
+function shellLabel(id: string): string {
+  switch (id) {
+    case 'overview':
+      return t('shell.overview');
+    case 'repositories':
+      return t('shell.repositories');
+    case 'pipelines':
+      return t('shell.pipelines');
+    case 'secrets':
+      return t('shell.secrets');
+    case 'settings':
+      return t('shell.settings');
+    case 'agents':
+      return t('shell.runners');
+    case 'forges':
+      return t('shell.integrations');
+    case 'queue':
+      return t('shell.queue');
+    case 'features':
+      return t('shell.features');
+    case 'preview':
+      return t('shell.preview');
+    case 'admin':
+      return t('shell.admin');
+    default:
+      return t('shell.product');
+  }
+}
+
 const items = computed<NavItem[]>(() =>
-  shellNav(user ?? undefined, userRegisteredAgents).map((item) => ({
+  shellNav(user ?? undefined, userRegisteredAgents, designPreview.value).map((item) => ({
     id: item.id,
     section: item.section,
-    label: t(presentation[item.id].label),
-    icon: presentation[item.id].icon,
+    label: shellLabel(item.id),
+    icon: icons[item.id],
     to: item.to,
   })),
 );
@@ -171,11 +205,19 @@ function isActive(id: string) {
   if (id === 'queue') {
     return name === 'admin-settings-queue';
   }
+  if (id === 'features') {
+    return name === 'admin-settings-features';
+  }
+  if (id === 'preview') {
+    return name === 'admin-preview';
+  }
   if (id === 'admin') {
     return (
       name.startsWith('admin-') &&
       name !== 'admin-settings-agents' &&
       name !== 'admin-settings-queue' &&
+      name !== 'admin-settings-features' &&
+      name !== 'admin-preview' &&
       !name.startsWith('admin-settings-forges')
     );
   }
@@ -188,6 +230,18 @@ function isActive(id: string) {
 function saveRedirect() {
   userConfig.setUserConfig('redirectUrl', route.fullPath);
 }
+
+onMounted(async () => {
+  if (!user?.admin) {
+    return;
+  }
+  try {
+    const features = await apiClient.getFeatures();
+    designPreview.value = (features ?? []).some((feature) => feature.key === 'design_preview' && feature.enabled);
+  } catch {
+    designPreview.value = false;
+  }
+});
 </script>
 
 <style scoped>

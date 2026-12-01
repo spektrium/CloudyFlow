@@ -769,7 +769,47 @@
     "admin": "Administration",
     "administration": "Administration",
     "collapse": "Collapse sidebar",
-    "expand": "Expand sidebar"
+    "expand": "Expand sidebar",
+    "features": "Features",
+    "preview": "Preview"
+  },
+  "features": {
+    "title": "Features",
+    "description": "A planned feature stays off. Turning a feature off here is enforced by the server.",
+    "loading": "Loading features.",
+    "error": "The feature list could not be loaded.",
+    "empty": "No features are registered.",
+    "enabled": "Enabled",
+    "saved": "Feature saved.",
+    "rejected": "This feature cannot be changed.",
+    "open_preview": "Open design preview"
+  },
+  "feature_name": {
+    "design_preview": "Design preview",
+    "environments": "Environments",
+    "artifacts": "Artifacts",
+    "analytics": "Analytics",
+    "local_login": "Local sign-in",
+    "forge_connections": "Git connections",
+    "runner_enrollment": "Runner enrollment",
+    "unknown": "Unknown feature"
+  },
+  "feature_status": {
+    "planned": "Planned",
+    "experimental": "Experimental",
+    "stable": "Stable",
+    "unknown": "Unknown status"
+  },
+  "preview": {
+    "title": "Design preview",
+    "loading": "Checking whether the preview is enabled.",
+    "off": "Design preview is turned off.",
+    "error": "Design preview could not be opened.",
+    "banner": "These sections are samples. They are not saved and they do not call a live API.",
+    "environments": "Environments",
+    "artifacts": "Artifacts",
+    "analytics": "Analytics",
+    "fixture_note": "Sample only. There is no count and no action here."
   },
   "overview": {
     "title": "Overview",

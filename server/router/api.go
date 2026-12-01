@@ -259,6 +259,14 @@ func apiRoutes(e *gin.RouterGroup) {
 			agentBase.DELETE("/:agent_id", api.DeleteAgent)
 		}
 
+		features := apiBase.Group("/features")
+		{
+			features.Use(session.MustAdmin())
+			features.GET("", api.GetFeatures)
+			features.PATCH("/:key", api.PatchFeature)
+			features.GET("/:key/use", api.UseFeature)
+		}
+
 		apiBase.GET("/forges", api.GetForges)
 		apiBase.GET("/forges/:forge_id", api.GetForge)
 		forgeBase := apiBase.Group("/forges")

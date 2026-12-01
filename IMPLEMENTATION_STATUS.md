@@ -28,6 +28,7 @@
 | Несколько подключений Gitea и Forgejo, история webhook | Tested | миграция `037`. Sqlite. Живой forge не поднимался. Секрет в список и в историю не входит |
 | Регистрация агента, pause, drain, revoke, scope проекта | Tested | миграция `038`, `server/api/runner.go`. Живой агент не подключался. GET секрет не возвращает |
 | Токены, темы и навигация оболочки | Tested | `web/src/style.css`, `shellNav.ts`. Vitest и `vue-tsc` прошли. Тема проверена на странице входа. Оболочку под сессией в браузере не открывали |
+| Реестр возможностей и design preview | Tested | `server/model/feature.go`, `server/api/feature.go`. Planned не включается. Выключенный preview отвечает 403. Экран под сессией не открывали |
 | Счётчики на обзоре | Implemented, только по ленте `GET` pipeline feed | не all-time аналитика |
 
 ## Проверки этого среза
