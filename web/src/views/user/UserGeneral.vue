@@ -30,6 +30,15 @@
       />
     </InputField>
 
+    <InputField :label="$t('password')">
+      <form class="mt-2 flex flex-col gap-2" @submit.prevent="savePassword">
+        <TextField v-model="currentPassword" type="password" autocomplete="current-password" :placeholder="$t('password_current')" />
+        <TextField v-model="nextPassword" type="password" autocomplete="new-password" :placeholder="$t('password_new')" />
+        <Button type="submit" :disabled="passwordPending" :text="$t('password_save')" />
+        <p v-if="passwordMessage" class="text-wp-text-alt-100">{{ passwordMessage }}</p>
+      </form>
+    </InputField>
+
     <InputField :label="$t('user.settings.general.pipeline_logs.pipeline_logs')">
       <Checkbox
         v-model="collapseLogGroupsByDefault"
@@ -43,19 +52,42 @@
 <script lang="ts" setup>
 import { useStorage } from '@vueuse/core';
 import { SUPPORTED_LOCALES } from 'virtual:vue-i18n-supported-locales';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import Button from '~/components/atomic/Button.vue';
 import Checkbox from '~/components/form/Checkbox.vue';
 import InputField from '~/components/form/InputField.vue';
 import SelectField from '~/components/form/SelectField.vue';
+import TextField from '~/components/form/TextField.vue';
 import Settings from '~/components/layout/Settings.vue';
+import useApiClient from '~/compositions/useApiClient';
 import { setI18nLanguage } from '~/compositions/useI18n';
 import { useTheme } from '~/compositions/useTheme';
 import useUserConfig from '~/compositions/useUserConfig';
 import { useWPTitle } from '~/compositions/useWPTitle';
 
 const { locale, t } = useI18n();
+const apiClient = useApiClient();
+const currentPassword = ref('');
+const nextPassword = ref('');
+const passwordPending = ref(false);
+const passwordMessage = ref('');
+
+async function savePassword() {
+  passwordPending.value = true;
+  passwordMessage.value = '';
+  try {
+    await apiClient.changePassword({ current: currentPassword.value, next: nextPassword.value });
+    currentPassword.value = '';
+    nextPassword.value = '';
+    passwordMessage.value = t('password_save');
+  } catch (error) {
+    passwordMessage.value = error instanceof Error ? error.message : t('unknown_error');
+  } finally {
+    passwordPending.value = false;
+  }
+}
 const { storeTheme } = useTheme();
 const { userConfig, setUserConfig } = useUserConfig();
 

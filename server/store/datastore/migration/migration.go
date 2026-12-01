@@ -64,6 +64,7 @@ var migrationTasks = []*xormigrate.Migration{
 	&addAgentTokenHash,
 	&addWorkflowSegments,
 	&addAuditEvents,
+	&addLocalLogin,
 }
 
 var allBeans = []any{
@@ -89,6 +90,7 @@ var allBeans = []any{
 	new(model.SegmentAttempt),
 	new(model.ManualDecision),
 	new(model.AuditEvent),
+	new(model.PersonalToken),
 }
 
 // TODO: make xormigrate context aware

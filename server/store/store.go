@@ -40,6 +40,16 @@ type Store interface {
 	UpdateUser(*model.User) error
 	// DeleteUser deletes a user account.
 	DeleteUser(*model.User) error
+	// CountAdmins counts users with the admin flag.
+	CountAdmins() (int64, error)
+	// ListPasswordUsers returns accounts that have a password verifier.
+	ListPasswordUsers() ([]*model.User, error)
+
+	// Personal tokens
+	PersonalTokenCreate(*model.PersonalToken) error
+	PersonalTokenList(userID int64) ([]*model.PersonalToken, error)
+	PersonalTokenByHash(hash string) (*model.PersonalToken, error)
+	PersonalTokenUpdate(*model.PersonalToken) error
 
 	// Repos
 	// GetRepo gets a repo by unique ID.

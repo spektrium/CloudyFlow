@@ -16,6 +16,23 @@
       <pre class="code-box">{{ token }}</pre>
     </InputField>
 
+    <InputField :label="$t('personal_token')">
+      <form class="mb-2 flex flex-col gap-2" @submit.prevent="createPersonalToken">
+        <TextField v-model="tokenName" :placeholder="$t('personal_token_name')" />
+        <Button type="submit" :disabled="tokenPending" :text="$t('personal_token_create')" />
+      </form>
+      <p v-if="createdToken" class="text-wp-text-100 mb-2 break-all">
+        {{ $t('personal_token_once') }}
+        <span class="code-box mt-1 block">{{ createdToken }}</span>
+      </p>
+      <ul class="flex flex-col gap-1">
+        <li v-for="item in personalTokens" :key="item.id" class="flex items-center justify-between gap-2">
+          <span>{{ item.name }}</span>
+          <Button v-if="!item.revoked" :text="$t('personal_token_revoke')" @click="revokePersonalToken(item.id)" />
+        </li>
+      </ul>
+    </InputField>
+
     <InputField :label="$t('user.settings.cli_and_api.api_usage')">
       <template #headerActions>
         <a
@@ -38,6 +55,7 @@ import { useI18n } from 'vue-i18n';
 
 import Button from '~/components/atomic/Button.vue';
 import InputField from '~/components/form/InputField.vue';
+import TextField from '~/components/form/TextField.vue';
 import Settings from '~/components/layout/Settings.vue';
 import useApiClient from '~/compositions/useApiClient';
 import useConfig from '~/compositions/useConfig';
@@ -47,10 +65,33 @@ const { rootPath, enableSwagger } = useConfig();
 
 const apiClient = useApiClient();
 const token = ref<string | undefined>();
+const tokenName = ref('');
+const createdToken = ref('');
+const tokenPending = ref(false);
+const personalTokens = ref<{ id: number; name: string; revoked?: boolean }[]>([]);
 
 onMounted(async () => {
   token.value = await apiClient.getToken();
+  personalTokens.value = (await apiClient.getPersonalTokens()) ?? [];
 });
+
+async function createPersonalToken() {
+  tokenPending.value = true;
+  try {
+    const created = await apiClient.createPersonalToken({ name: tokenName.value });
+    createdToken.value = created.token;
+    tokenName.value = '';
+    personalTokens.value = (await apiClient.getPersonalTokens()) ?? [];
+  } finally {
+    tokenPending.value = false;
+  }
+}
+
+async function revokePersonalToken(id: number) {
+  await apiClient.revokePersonalToken(id);
+  createdToken.value = '';
+  personalTokens.value = (await apiClient.getPersonalTokens()) ?? [];
+}
 
 const address = `${window.location.protocol}//${window.location.host}${rootPath}`; // port is included in location.host
 

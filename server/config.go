@@ -50,6 +50,7 @@ var Config = struct {
 		StatusContext         string
 		StatusContextFormat   string
 		SessionExpires        time.Duration
+		BootstrapToken        string
 		RootPath              string
 		CustomCSSFile         string
 		CustomJsFile          string

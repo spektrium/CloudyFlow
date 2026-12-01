@@ -17,12 +17,15 @@ package session
 import (
 	"net/http"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/rs/zerolog/log"
 
 	"go.woodpecker-ci.org/woodpecker/v3/server"
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
+	"go.woodpecker-ci.org/woodpecker/v3/server/services/identity"
 	"go.woodpecker-ci.org/woodpecker/v3/server/store"
 	"go.woodpecker-ci.org/woodpecker/v3/shared/token"
 )
@@ -41,6 +44,17 @@ func User(c *gin.Context) *model.User {
 
 func SetUser() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if plain := bearerToken(c.Request); strings.HasPrefix(plain, "cf_") {
+			user, err := identity.PersonalTokenUser(store.FromContext(c), plain, time.Now())
+			if err != nil {
+				log.Error().Err(err).Msg("cannot read a personal token")
+			} else if user != nil && !user.Disabled {
+				c.Set("user", user)
+			}
+			c.Next()
+			return
+		}
+
 		var user *model.User
 
 		t, err := token.ParseRequest([]token.Type{token.UserToken, token.SessToken}, c.Request, func(t *token.Token) (string, error) {
@@ -52,7 +66,7 @@ func SetUser() gin.HandlerFunc {
 			user, err = store.FromContext(c).GetUser(userID)
 			return user.Hash, err
 		})
-		if err == nil {
+		if err == nil && user != nil && !user.Disabled {
 			c.Set("user", user)
 
 			// if this is a session token (ie not the API token)
@@ -72,6 +86,15 @@ func SetUser() gin.HandlerFunc {
 		}
 		c.Next()
 	}
+}
+
+func bearerToken(r *http.Request) string {
+	value := r.Header.Get("Authorization")
+	const prefix = "Bearer "
+	if !strings.HasPrefix(value, prefix) {
+		return ""
+	}
+	return strings.TrimSpace(strings.TrimPrefix(value, prefix))
 }
 
 func MustAdmin() gin.HandlerFunc {

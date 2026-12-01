@@ -96,6 +96,15 @@ func (s storage) UpdateUser(user *model.User) error {
 	})
 }
 
+func (s storage) CountAdmins() (int64, error) {
+	return s.engine.Where("admin = ?", true).Count(new(model.User))
+}
+
+func (s storage) ListPasswordUsers() ([]*model.User, error) {
+	users := make([]*model.User, 0)
+	return users, s.engine.Where("password_hash <> ''").Find(&users)
+}
+
 func (s storage) DeleteUser(user *model.User) error {
 	return retryWrite(func() error {
 		sess := s.engine.NewSession()

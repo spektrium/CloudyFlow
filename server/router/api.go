@@ -29,6 +29,10 @@ func apiRoutes(e *gin.RouterGroup) {
 	{
 		apiBase.GET("/version", api.Version)
 		apiBase.GET("/healthz", api.Health)
+		apiBase.GET("/setup", api.GetSetup)
+		apiBase.POST("/setup", api.PostSetup)
+		apiBase.POST("/setup/recover", api.PostRecover)
+		apiBase.POST("/login", api.PostLocalLogin)
 
 		user := apiBase.Group("/user")
 		{
@@ -37,6 +41,10 @@ func apiRoutes(e *gin.RouterGroup) {
 			user.GET("/feed", api.GetFeed)
 			user.POST("/token", api.PostToken)
 			user.DELETE("/token", api.DeleteToken)
+			user.POST("/password", api.PostPassword)
+			user.GET("/personal-tokens", api.GetPersonalTokens)
+			user.POST("/personal-tokens", api.PostPersonalToken)
+			user.DELETE("/personal-tokens/:token_id", api.DeletePersonalToken)
 			repoUserBase := user.Group("/repos")
 			{
 				repoUserBase.GET("", api.GetRepos)

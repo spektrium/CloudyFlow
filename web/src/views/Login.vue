@@ -22,7 +22,21 @@
         </svg>
       </div>
       <div class="flex min-h-48 flex-col items-center justify-center gap-4 p-4 text-center md:w-2/5">
-        <h1 class="text-wp-text-100 text-xl">{{ $t('login_to_woodpecker_with') }}</h1>
+        <form v-if="bootstrap" class="flex w-full flex-col gap-2 text-left" @submit.prevent="createAdmin">
+          <h1 class="text-wp-text-100 text-xl">{{ $t('login_bootstrap_title') }}</h1>
+          <TextField v-model="setupSecret" type="password" autocomplete="off" :placeholder="$t('login_bootstrap_secret')" />
+          <TextField v-model="setupLogin" :placeholder="$t('username')" />
+          <TextField v-model="setupEmail" :placeholder="$t('email')" />
+          <TextField v-model="setupPassword" type="password" autocomplete="new-password" :placeholder="$t('password')" />
+          <Button type="submit" :disabled="pending" :text="$t('login_bootstrap_submit')" />
+        </form>
+        <form class="flex w-full flex-col gap-2 text-left" @submit.prevent="signIn">
+          <h1 class="text-wp-text-100 text-xl">{{ $t('login_local_title') }}</h1>
+          <TextField v-model="identifier" :placeholder="$t('login_identifier')" />
+          <TextField v-model="localPassword" type="password" autocomplete="current-password" :placeholder="$t('password')" />
+          <Button type="submit" :disabled="pending" :text="$t('login')" />
+        </form>
+        <h2 v-if="forgesWithNameAndFavicon.length > 0" class="text-wp-text-100 text-xl">{{ $t('login_to_woodpecker_with') }}</h2>
         <div class="flex flex-col gap-2">
           <Button
             v-for="forge in forgesWithNameAndFavicon"
@@ -57,6 +71,7 @@ import { useRoute } from 'vue-router';
 import Button from '~/components/atomic/Button.vue';
 import Error from '~/components/atomic/Error.vue';
 import Icon from '~/components/atomic/Icon.vue';
+import TextField from '~/components/form/TextField.vue';
 import useApiClient from '~/compositions/useApiClient';
 import useAuthentication from '~/compositions/useAuthentication';
 import { useWPTitle } from '~/compositions/useWPTitle';
@@ -70,6 +85,14 @@ const i18n = useI18n();
 const apiClient = useApiClient();
 
 const forges = ref<Forge[]>([]);
+const bootstrap = ref(false);
+const pending = ref(false);
+const setupSecret = ref('');
+const setupLogin = ref('');
+const setupEmail = ref('');
+const setupPassword = ref('');
+const identifier = ref('');
+const localPassword = ref('');
 
 const authErrorMessages = {
   oauth_error: i18n.t('oauth_error'),
@@ -85,6 +108,11 @@ const errorDescription = ref<string>(route.query.error_description as string);
 const errorUri = computed(() => httpUrl(route.query.error_uri as string | undefined));
 
 onMounted(async () => {
+  try {
+    bootstrap.value = (await apiClient.getSetup()).bootstrap;
+  } catch {
+    bootstrap.value = false;
+  }
   forges.value = (await apiClient.getForges()) ?? [];
 
   if (route.query.error) {
@@ -94,6 +122,37 @@ onMounted(async () => {
 });
 
 useWPTitle(computed(() => [i18n.t('login')]));
+
+async function createAdmin() {
+  pending.value = true;
+  errorMessage.value = undefined;
+  try {
+    await apiClient.createAdmin({
+      token: setupSecret.value,
+      login: setupLogin.value,
+      email: setupEmail.value,
+      password: setupPassword.value,
+    });
+    window.location.href = '/';
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : i18n.t('login_local_failed');
+  } finally {
+    pending.value = false;
+  }
+}
+
+async function signIn() {
+  pending.value = true;
+  errorMessage.value = undefined;
+  try {
+    await apiClient.loginLocal({ login: identifier.value, password: localPassword.value });
+    window.location.href = '/';
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : i18n.t('login_local_failed');
+  } finally {
+    pending.value = false;
+  }
+}
 
 const failedForgeFavicons = ref(new Set<number>()); // Track which favicons failed to load
 

@@ -146,6 +146,11 @@ var flags = append([]cli.Flag{
 		Usage:   "enable step-level metrics",
 		Value:   true,
 	},
+	&cli.StringFlag{
+		Sources: cli.EnvVars("WOODPECKER_BOOTSTRAP_TOKEN"),
+		Name:    "bootstrap-token",
+		Usage:   "one-time secret for the first administrator. It is not a password",
+	},
 	&cli.StringSliceFlag{
 		Sources: cli.EnvVars("WOODPECKER_ADMIN"),
 		Name:    "admin",

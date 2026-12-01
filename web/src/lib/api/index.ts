@@ -352,6 +352,36 @@ export default class WoodpeckerClient extends ApiClient {
     return this._post('/api/user/token') as Promise<string>;
   }
 
+  async getSetup(): Promise<{ bootstrap: boolean }> {
+    return this._get('/api/setup') as Promise<{ bootstrap: boolean }>;
+  }
+
+  async createAdmin(body: { token: string; login: string; email: string; password: string }): Promise<unknown> {
+    return this._post('/api/setup', body);
+  }
+
+  async loginLocal(body: { login: string; password: string }): Promise<unknown> {
+    return this._post('/api/login', body);
+  }
+
+  async changePassword(body: { current: string; next: string }): Promise<unknown> {
+    return this._post('/api/user/password', body);
+  }
+
+  async getPersonalTokens(): Promise<{ id: number; name: string; expires?: number; revoked?: boolean }[]> {
+    return this._get('/api/user/personal-tokens') as Promise<
+      { id: number; name: string; expires?: number; revoked?: boolean }[]
+    >;
+  }
+
+  async createPersonalToken(body: { name: string; expires?: number }): Promise<{ id: number; token: string }> {
+    return this._post('/api/user/personal-tokens', body) as Promise<{ id: number; token: string }>;
+  }
+
+  async revokePersonalToken(id: number): Promise<unknown> {
+    return this._delete(`/api/user/personal-tokens/${id}`);
+  }
+
   async getSignaturePublicKey(): Promise<string> {
     return this._get('/api/signature/public-key') as Promise<string>;
   }

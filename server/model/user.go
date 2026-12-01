@@ -77,7 +77,31 @@ type User struct {
 
 	// OrgID is the of the user as model.Org.
 	OrgID int64 `json:"org_id" xorm:"org_id"`
+
+	// AuthMethod is "local" for an account that can sign in without a forge.
+	// An empty value is a forge account. A forge account keeps its OAuth fields
+	// when a password is added later.
+	AuthMethod string `json:"auth_method,omitempty" xorm:"'auth_method'"`
+
+	// PasswordHash is the password verifier. The password itself is never stored.
+	PasswordHash string `json:"-" xorm:"TEXT 'password_hash'"`
+
+	// Disabled rejects new sessions and existing ones.
+	Disabled bool `json:"disabled,omitempty" xorm:"disabled"`
+
+	// FailedLogins counts password failures since the last success.
+	FailedLogins int `json:"-" xorm:"failed_logins"`
+
+	// LockedUntil is a unix time. Login is refused until then.
+	LockedUntil int64 `json:"-" xorm:"locked_until"`
 } //	@name	User
+
+const (
+	// AuthMethodLocal is an account created without a forge.
+	AuthMethodLocal = "local"
+	// LocalForgeID marks a local account. It is not a row in the forge table.
+	LocalForgeID int64 = 0
+)
 
 // TableName return database table name for xorm.
 func (User) TableName() string {

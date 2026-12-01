@@ -15,9 +15,12 @@
 package api
 
 import (
+	"bytes"
 	"encoding/base32"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 
@@ -106,8 +109,18 @@ func GetUser(c *gin.Context) {
 func PatchUser(c *gin.Context) {
 	_store := store.FromContext(c)
 
+	body, err := io.ReadAll(c.Request.Body)
+	if err != nil {
+		c.AbortWithStatus(http.StatusBadRequest)
+		return
+	}
+	var disabled struct {
+		Disabled *bool `json:"disabled"`
+	}
+	_ = json.Unmarshal(body, &disabled)
+	c.Request.Body = io.NopCloser(bytes.NewReader(body))
 	in := &model.User{}
-	err := c.Bind(in)
+	err = c.Bind(in)
 	if err != nil {
 		c.AbortWithStatus(http.StatusBadRequest)
 		return
@@ -143,6 +156,9 @@ func PatchUser(c *gin.Context) {
 	user.Email = in.Email
 	user.Avatar = in.Avatar
 	user.Admin = in.Admin
+	if disabled.Disabled != nil {
+		user.Disabled = *disabled.Disabled
+	}
 
 	err = _store.UpdateUser(user)
 	if err != nil {

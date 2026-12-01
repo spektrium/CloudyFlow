@@ -24,7 +24,8 @@
 | Архив workspace между сегментами | Tested | `server/services/storage`, `pipeline/workspace`. Общий каталог `WOODPECKER_STORAGE_PATH`. Docker и Kubernetes каталог не отдают и такой сегмент завершают ошибкой |
 | Таблицы сегментов и восстановление `waiting` без повторной постановки в очередь | Tested | миграция `034` `add-workflow-segments`. Sqlite в контейнере с CGO. MySQL и Postgres не проверялись |
 | Артефакты, кеш, environments, RBAC, audit | Not started | `KNOWN_LIMITATIONS.md` |
-| Локальный вход, несколько Git-подключений из UI, мастер регистрации агента | Not started | `project/12-platform-foundation.md`. Сейчас вход — OAuth forge |
+| Локальный вход, bootstrap, блокировка и личный токен | Tested | `server/api/local_auth.go`, миграция `036`. Sqlite. MySQL и Postgres не проверялись. Страницу входа в браузере не открывали |
+| Несколько Git-подключений из UI, мастер регистрации агента | Not started | `project/12-platform-foundation.md`. OAuth forge остаётся дополнительным входом |
 | Счётчики на обзоре | Implemented, только по ленте `GET` pipeline feed | не all-time аналитика |
 
 ## Проверки этого среза
