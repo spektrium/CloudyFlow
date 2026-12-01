@@ -134,8 +134,8 @@ async function createAdmin() {
       password: setupPassword.value,
     });
     window.location.href = '/';
-  } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : i18n.t('login_local_failed');
+  } catch (caught) {
+    errorMessage.value = caught instanceof globalThis.Error ? caught.message : i18n.t('login_local_failed');
   } finally {
     pending.value = false;
   }
@@ -147,8 +147,8 @@ async function signIn() {
   try {
     await apiClient.loginLocal({ login: identifier.value, password: localPassword.value });
     window.location.href = '/';
-  } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : i18n.t('login_local_failed');
+  } catch (caught) {
+    errorMessage.value = caught instanceof globalThis.Error ? caught.message : i18n.t('login_local_failed');
   } finally {
     pending.value = false;
   }

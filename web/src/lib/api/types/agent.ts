@@ -3,7 +3,6 @@ export interface Agent {
   name: string;
   owner_id: number;
   org_id: number;
-  token: string;
   created: number;
   updated: number;
   last_contact: number;
@@ -14,4 +13,9 @@ export interface Agent {
   no_schedule: boolean;
   custom_labels: Record<string, string>;
   filters: Record<string, string>;
+  state?: string;
+  repo_id?: number;
+  enrollment?: string;
+  command?: string;
+  note?: string;
 }

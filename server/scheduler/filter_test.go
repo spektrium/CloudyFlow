@@ -343,3 +343,20 @@ func TestMissingRequiredLabels(t *testing.T) {
 		}
 	}
 }
+
+func TestProjectScopeDoesNotTakeAnotherRepo(t *testing.T) {
+	filter := createFilterFunc(rpc.Filter{Labels: map[string]string{
+		pipeline.LabelScopeRepo: "7",
+		"platform":               "linux",
+	}})
+	matched, _ := filter(&model.Task{RepoID: 8, Labels: map[string]string{"platform": "linux"}})
+	assert.False(t, matched)
+
+	matched, score := filter(&model.Task{RepoID: 7, Labels: map[string]string{"platform": "linux"}})
+	assert.True(t, matched)
+	assert.Positive(t, score)
+
+	open := createFilterFunc(rpc.Filter{Labels: map[string]string{"platform": "linux"}})
+	matched, _ = open(&model.Task{RepoID: 8, Labels: map[string]string{"platform": "linux"}})
+	assert.True(t, matched)
+}

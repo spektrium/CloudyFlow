@@ -122,4 +122,10 @@ func TestAgent_CanAccessRepo(t *testing.T) {
 		assert.True(t, agent.CanAccessRepo(repo))
 		assert.False(t, agent.CanAccessRepo(otherRepo))
 	})
+
+	t.Run("ProjectAgent", func(t *testing.T) {
+		agent := &Agent{OrgID: IDNotSet, RepoID: repo.ID}
+		assert.True(t, agent.CanAccessRepo(repo))
+		assert.False(t, agent.CanAccessRepo(otherRepo))
+	})
 }

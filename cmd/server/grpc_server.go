@@ -34,6 +34,7 @@ import (
 func runGrpcServer(ctx context.Context, c *cli.Command, _store store.Store) error {
 	network := "tcp"
 	addr := c.String("grpc-addr")
+	server.Config.Server.GrpcAddr = addr
 	jwtSecret, generated := setupGrpcSecret(c.String("grpc-secret"))
 	if generated {
 		log.Warn().Msg(

@@ -185,6 +185,9 @@ type Store interface {
 	ForgeList(p *model.ListOptionsWithAll) ([]*model.Forge, error)
 	ForgeUpdate(*model.Forge) error
 	ForgeDelete(*model.Forge) error
+	DeliveryCreate(*model.WebhookDelivery) error
+	DeliveryByKey(forgeID int64, key string) (*model.WebhookDelivery, error)
+	DeliveryList(forgeID int64) ([]*model.WebhookDelivery, error)
 
 	// Agent
 	AgentCreate(*model.Agent) error

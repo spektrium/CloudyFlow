@@ -16,6 +16,7 @@ package scheduler
 
 import (
 	"maps"
+	"strconv"
 	"strings"
 
 	"go.woodpecker-ci.org/woodpecker/v3/pipeline"
@@ -27,6 +28,11 @@ import (
 // labels an agent advertises in its poll filter.
 func createFilterFunc(agentFilter rpc.Filter) FilterFn {
 	return func(task *model.Task) (bool, int) {
+		// an agent limited to one project does not take another project's task
+		if scope := agentFilter.Labels[pipeline.LabelScopeRepo]; scope != "" && scope != strconv.FormatInt(task.RepoID, 10) {
+			return false, 0
+		}
+
 		// Create a copy of the labels for filtering to avoid modifying the original task
 		labels := maps.Clone(task.Labels)
 

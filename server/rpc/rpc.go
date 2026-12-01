@@ -28,13 +28,14 @@ import (
 	"github.com/rs/zerolog/log"
 	grpc_metadata "google.golang.org/grpc/metadata"
 
+	"go.woodpecker-ci.org/woodpecker/v3/pipeline"
 	"go.woodpecker-ci.org/woodpecker/v3/rpc"
 	"go.woodpecker-ci.org/woodpecker/v3/server"
 	"go.woodpecker-ci.org/woodpecker/v3/server/forge"
 	"go.woodpecker-ci.org/woodpecker/v3/server/logging"
 	"go.woodpecker-ci.org/woodpecker/v3/server/metric"
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
-	"go.woodpecker-ci.org/woodpecker/v3/server/pipeline"
+	serverpipeline "go.woodpecker-ci.org/woodpecker/v3/server/pipeline"
 	"go.woodpecker-ci.org/woodpecker/v3/server/queue"
 	"go.woodpecker-ci.org/woodpecker/v3/server/scheduler"
 	"go.woodpecker-ci.org/woodpecker/v3/server/store"
@@ -68,7 +69,11 @@ func (s *RPC) Next(c context.Context, agentFilter rpc.Filter) (*rpc.Workflow, er
 		return nil, err
 	}
 
-	if agent.NoSchedule {
+	if agent.State == model.AgentRevoked {
+		return nil, errors.New("agent is revoked")
+	}
+
+	if agent.NoSchedule || agent.State == model.AgentPaused || agent.State == model.AgentDraining {
 		time.Sleep(1 * time.Second)
 		return nil, nil
 	}
@@ -83,6 +88,9 @@ func (s *RPC) Next(c context.Context, agentFilter rpc.Filter) (*rpc.Workflow, er
 		agentFilter.Labels = make(map[string]string)
 	}
 	maps.Copy(agentFilter.Labels, agentServerLabels)
+	if agent.RepoID > 0 {
+		agentFilter.Labels[pipeline.LabelScopeRepo] = strconv.FormatInt(agent.RepoID, 10)
+	}
 
 	log.Trace().Msgf("Agent %s[%d] tries to pull task with labels: %v", agent.Name, agent.ID, agentFilter.Labels)
 
@@ -210,11 +218,11 @@ func (s *RPC) Update(c context.Context, strWorkflowID string, state rpc.StepStat
 		return err
 	}
 
-	if err := pipeline.UpdateStepStatus(c, s.store, step, state); err != nil {
+	if err := serverpipeline.UpdateStepStatus(c, s.store, step, state); err != nil {
 		log.Error().Err(err).Msg("rpc.update: cannot update step")
 	}
 	if _, segmentID, attemptNo, ok := model.ParseSegmentTask(strWorkflowID); ok && state.Started != 0 && !state.Skipped {
-		if err := pipeline.NoteCommandsStarted(s.store, segmentID, attemptNo, step.Name); err != nil {
+		if err := serverpipeline.NoteCommandsStarted(s.store, segmentID, attemptNo, step.Name); err != nil {
 			log.Error().Err(err).Msg("rpc.update: cannot record that commands started")
 		}
 	}
@@ -296,7 +304,7 @@ func (s *RPC) Init(c context.Context, strWorkflowID string, state rpc.WorkflowSt
 	}
 
 	if currentPipeline.Status == model.StatusPending {
-		if currentPipeline, err = pipeline.UpdateToStatusRunning(s.store, *currentPipeline, state.Started); err != nil {
+		if currentPipeline, err = serverpipeline.UpdateToStatusRunning(s.store, *currentPipeline, state.Started); err != nil {
 			log.Error().Err(err).Msgf("init: cannot update pipeline %d state", currentPipeline.ID)
 		}
 	}
@@ -309,7 +317,7 @@ func (s *RPC) Init(c context.Context, strWorkflowID string, state rpc.WorkflowSt
 		}
 	}()
 
-	workflow, err = pipeline.UpdateWorkflowStatusToRunning(s.store, *workflow, state)
+	workflow, err = serverpipeline.UpdateWorkflowStatusToRunning(s.store, *workflow, state)
 	if err != nil {
 		return err
 	}
@@ -386,7 +394,7 @@ func (s *RPC) Done(c context.Context, strWorkflowID string, state rpc.WorkflowSt
 	// computing the workflow status, so their final state is reflected.
 	s.completeChildrenIfParentCompleted(workflow, state.Finished)
 
-	if workflow, err = pipeline.UpdateWorkflowStatusToDone(s.store, *workflow, state); err != nil {
+	if workflow, err = serverpipeline.UpdateWorkflowStatusToDone(s.store, *workflow, state); err != nil {
 		logger.Error().Err(err).Msgf("pipeline.UpdateWorkflowStatusToDone: cannot update workflow state: %s", err)
 	}
 
@@ -423,7 +431,7 @@ func (s *RPC) Done(c context.Context, strWorkflowID string, state rpc.WorkflowSt
 			finished = time.Now().Unix()
 		}
 
-		if currentPipeline, err = pipeline.UpdateStatusToDone(s.store, *currentPipeline, pipeline.PipelineStatus(currentPipeline.Workflows), finished); err != nil {
+		if currentPipeline, err = serverpipeline.UpdateStatusToDone(s.store, *currentPipeline, serverpipeline.PipelineStatus(currentPipeline.Workflows), finished); err != nil {
 			logger.Error().Err(err).Msgf("pipeline.UpdateStatusToDone: cannot update workflows final state")
 		}
 	}
@@ -587,6 +595,9 @@ func (s *RPC) ReportHealth(ctx context.Context, status string) error {
 	if err != nil {
 		return err
 	}
+	if agent.State == model.AgentRevoked {
+		return errors.New("agent is revoked")
+	}
 
 	if status != "I am alive!" {
 		//nolint:staticcheck
@@ -601,7 +612,7 @@ func (s *RPC) ReportHealth(ctx context.Context, status string) error {
 func (s *RPC) completeChildrenIfParentCompleted(completedWorkflow *model.Workflow, finished int64) {
 	for _, c := range completedWorkflow.Children {
 		if c.Running() {
-			if updated, err := pipeline.UpdateStepToStatusSkipped(s.store, *c, finished, model.StatusKilled); err != nil {
+			if updated, err := serverpipeline.UpdateStepToStatusSkipped(s.store, *c, finished, model.StatusKilled); err != nil {
 				log.Error().Err(err).Msgf("done: cannot update step_id %d child state", c.ID)
 			} else {
 				// Update in-memory state so WorkflowStatus sees the final state

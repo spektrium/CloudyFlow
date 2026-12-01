@@ -26,12 +26,13 @@ import (
 )
 
 type Agent struct {
-	ID           int64             `json:"id"            xorm:"pk autoincr 'id'"`
-	Created      int64             `json:"created"       xorm:"created"`
-	Updated      int64             `json:"updated"       xorm:"updated"`
-	Name         string            `json:"name"          xorm:"name"`
-	OwnerID      int64             `json:"owner_id"      xorm:"'owner_id'"`
-	Token        string            `json:"token"         xorm:"token"`
+	ID      int64  `json:"id"            xorm:"pk autoincr 'id'"`
+	Created int64  `json:"created"       xorm:"created"`
+	Updated int64  `json:"updated"       xorm:"updated"`
+	Name    string `json:"name"          xorm:"name"`
+	OwnerID int64  `json:"owner_id"      xorm:"'owner_id'"`
+	// Token is the agent's own secret. A response never includes it.
+	Token        string            `json:"-"              xorm:"token"`
 	TokenHash    string            `json:"-"             xorm:"VARCHAR(64) INDEX 'token_hash'"`
 	LastContact  int64             `json:"last_contact"  xorm:"last_contact"`
 	LastWork     int64             `json:"last_work"     xorm:"last_work"` // last time the agent did something, this value is used to determine if the agent is still doing work used by the autoscaler
@@ -45,7 +46,24 @@ type Agent struct {
 	OrgID int64 `json:"org_id" xorm:"INDEX 'org_id'"`
 	// Server side enforced agent filters
 	Filters map[string]string `json:"filters" xorm:"'filters' json"`
+	// State is pending until the first connection, then active, paused, draining or revoked.
+	// An empty state is an agent created before enrollment and keeps the old behavior.
+	State string `json:"state,omitempty" xorm:"VARCHAR(32) 'state'"`
+	// EnrollmentExpires is the unix time after which a pending enrollment is refused.
+	EnrollmentExpires int64 `json:"-" xorm:"enrollment_expires"`
+	// EnrollmentUsed is set on the first connection so the same enrollment cannot register another agent.
+	EnrollmentUsed bool `json:"-" xorm:"enrollment_used"`
+	// RepoID limits the agent to one project. Zero means no project scope.
+	RepoID int64 `json:"repo_id,omitempty" xorm:"INDEX 'repo_id'"`
 } //	@name	Agent
+
+const (
+	AgentPending  = "pending"
+	AgentActive   = "active"
+	AgentPaused   = "paused"
+	AgentDraining = "draining"
+	AgentRevoked  = "revoked"
+)
 
 const (
 	IDNotSet = -1
@@ -89,7 +107,15 @@ func (a *Agent) GetServerLabels() (map[string]string, error) {
 }
 
 func (a *Agent) CanAccessRepo(repo *Repo) bool {
-	// global agent
+	if repo == nil {
+		return false
+	}
+	// a project scope is tighter than the organization scope
+	if a.RepoID > 0 && a.RepoID != repo.ID {
+		return false
+	}
+
+	// global agent, including one limited only by project
 	if a.OrgID == IDNotSet {
 		return true
 	}

@@ -21,6 +21,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"go.woodpecker-ci.org/woodpecker/v3/server"
+	"go.woodpecker-ci.org/woodpecker/v3/server/forge"
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
 	"go.woodpecker-ci.org/woodpecker/v3/server/router/middleware/session"
 	"go.woodpecker-ci.org/woodpecker/v3/server/store"
@@ -43,15 +44,12 @@ func GetForges(c *gin.Context) {
 		return
 	}
 
-	user := session.User(c)
-	if user != nil && user.Admin {
-		c.JSON(http.StatusOK, forges)
-		return
+	admin := false
+	if user := session.User(c); user != nil && user.Admin {
+		admin = true
 	}
-
-	// copy forges data without sensitive information
-	for i, forge := range forges {
-		forges[i] = forge.PublicCopy()
+	for i, row := range forges {
+		forges[i] = presentForge(row, admin)
 	}
 
 	c.JSON(http.StatusOK, forges)
@@ -79,12 +77,11 @@ func GetForge(c *gin.Context) {
 		return
 	}
 
-	user := session.User(c)
-	if user != nil && user.Admin {
-		c.JSON(http.StatusOK, forge)
-	} else {
-		c.JSON(http.StatusOK, forge.PublicCopy())
+	admin := false
+	if user := session.User(c); user != nil && user.Admin {
+		admin = true
 	}
+	c.JSON(http.StatusOK, presentForge(forge, admin))
 }
 
 // PatchForge
@@ -129,7 +126,16 @@ func PatchForge(c *gin.Context) {
 	if in.OAuthClientSecret != "" {
 		forge.OAuthClientSecret = in.OAuthClientSecret
 	}
+	if in.Access != "" {
+		forge.Access = in.Access
+	} else if forge.Access == "" {
+		forge.Access = model.ForgeAccess(forge.Type)
+	}
 
+	if !allowedAccess(forge.Type, forge.Access) {
+		c.String(http.StatusBadRequest, "this forge does not support that access method")
+		return
+	}
 	err = _store.ForgeUpdate(forge)
 	if err != nil {
 		c.AbortWithStatus(http.StatusConflict)
@@ -140,7 +146,7 @@ func PatchForge(c *gin.Context) {
 		server.Config.Services.Manager.RemoveForge(forgeID)
 	}
 
-	c.JSON(http.StatusOK, forge)
+	c.JSON(http.StatusOK, presentForge(forge, true))
 }
 
 // PostForge
@@ -161,6 +167,14 @@ func PostForge(c *gin.Context) {
 		return
 	}
 
+	access := in.Access
+	if access == "" {
+		access = model.ForgeAccess(in.Type)
+	}
+	if !allowedAccess(in.Type, access) {
+		c.String(http.StatusBadRequest, "this forge does not support that access method")
+		return
+	}
 	forge := &model.Forge{
 		URL:               in.URL,
 		Type:              in.Type,
@@ -171,12 +185,19 @@ func PostForge(c *gin.Context) {
 		SkipVerify:        in.SkipVerify,
 		Orgs:              in.Orgs,
 		AdditionalOptions: in.AdditionalOptions,
+		Access:            access,
 	}
-	if err = store.FromContext(c).ForgeCreate(forge); err != nil {
+	_store := store.FromContext(c)
+	if err = _store.ForgeCreate(forge); err != nil {
 		c.String(http.StatusInternalServerError, err.Error())
 		return
 	}
-	c.JSON(http.StatusOK, forge)
+	actor := int64(0)
+	if user := session.User(c); user != nil {
+		actor = user.ID
+	}
+	writeObjectAudit(_store, actor, "forge_create", "forge", forge.ID)
+	c.JSON(http.StatusOK, presentForge(forge, true))
 }
 
 // DeleteForge
@@ -211,4 +232,81 @@ func DeleteForge(c *gin.Context) {
 		server.Config.Services.Manager.RemoveForge(forgeID)
 	}
 	c.Status(http.StatusNoContent)
+}
+
+func allowedAccess(kind model.ForgeType, access string) bool {
+	switch kind {
+	case model.ForgeTypeGitea, model.ForgeTypeForgejo:
+		return access == "" || access == "oauth"
+	default:
+		return access == "" || access == model.ForgeAccess(kind)
+	}
+}
+
+func presentForge(f *model.Forge, admin bool) *model.Forge {
+	if f == nil {
+		return nil
+	}
+	if !admin {
+		return f.PublicCopy()
+	}
+	out := *f
+	out.Capabilities = model.ForgeCapabilities(f.Type)
+	out.Access = f.ListedAccess()
+	return &out
+}
+
+// PostForgeTest checks the Gitea or Forgejo version endpoint and stores the result.
+func PostForgeTest(c *gin.Context) {
+	_store := store.FromContext(c)
+	forgeID, err := strconv.ParseInt(c.Param("forge_id"), 10, 64)
+	if err != nil {
+		_ = c.AbortWithError(http.StatusBadRequest, err)
+		return
+	}
+	row, err := _store.ForgeGet(forgeID)
+	if err != nil {
+		handleDBError(c, err)
+		return
+	}
+	if err = forge.Probe(c, row); err != nil {
+		row.Status = "error"
+		row.LastError = err.Error()
+	} else {
+		row.Status = "ok"
+		row.LastError = ""
+	}
+	if err = _store.ForgeUpdate(row); err != nil {
+		c.String(http.StatusInternalServerError, err.Error())
+		return
+	}
+	if server.Config.Services.Manager != nil {
+		server.Config.Services.Manager.RemoveForge(forgeID)
+	}
+	actor := int64(0)
+	if user := session.User(c); user != nil {
+		actor = user.ID
+	}
+	writeObjectAudit(_store, actor, "forge_test", "forge", row.ID)
+	c.JSON(http.StatusOK, presentForge(row, true))
+}
+
+// GetForgeDeliveries lists recent webhook deliveries. The rows have no secret and no signature.
+func GetForgeDeliveries(c *gin.Context) {
+	forgeID, err := strconv.ParseInt(c.Param("forge_id"), 10, 64)
+	if err != nil {
+		_ = c.AbortWithError(http.StatusBadRequest, err)
+		return
+	}
+	_store := store.FromContext(c)
+	if _, err = _store.ForgeGet(forgeID); err != nil {
+		handleDBError(c, err)
+		return
+	}
+	rows, err := _store.DeliveryList(forgeID)
+	if err != nil {
+		c.String(http.StatusInternalServerError, err.Error())
+		return
+	}
+	c.JSON(http.StatusOK, rows)
 }

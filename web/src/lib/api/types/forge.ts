@@ -11,4 +11,18 @@ export interface Forge {
   oauth_host?: string;
   orgs?: string[];
   additional_options?: Record<string, unknown>;
+  access?: string;
+  status?: string;
+  last_error?: string;
+  capabilities?: string[];
+}
+
+export interface ForgeDelivery {
+  id: number;
+  forge_id: number;
+  repo_id: number;
+  delivery: string;
+  event: string;
+  status: string;
+  created: number;
 }

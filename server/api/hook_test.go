@@ -141,3 +141,66 @@ func TestHookRejectsInvalidSignature(t *testing.T) {
 
 	assert.Equal(t, http.StatusForbidden, c.Writer.Status())
 }
+
+func TestHookRejectsAForeignForge(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	_manager := manager_mocks.NewMockManager(t)
+	_store := store_mocks.NewMockStore(t)
+	server.Config.Services.Manager = _manager
+	repo := &model.Repo{ID: 1, ForgeID: 2, ForgeRemoteID: "123", WebhookSecret: "repo-secret"}
+	_store.On("GetRepoForgeID", int64(2), model.ForgeRemoteID("123")).Return(repo, nil)
+	_store.On("ForgeGet", int64(2)).Return(&model.Forge{ID: 2, Type: model.ForgeTypeGitea, URL: "https://git.example"}, nil)
+
+	hookToken := token.New(token.HookToken)
+	hookToken.Set("repo-forge-remote-id", "123")
+	hookToken.Set("forge-id", "2")
+	signedToken, err := hookToken.Sign("repo-secret")
+	require.NoError(t, err)
+
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Set("store", _store)
+	c.Request = httptest.NewRequest(http.MethodPost, "/api/hook", nil)
+	c.Request.Header.Set("Authorization", "Bearer "+signedToken)
+	c.Request.Header.Set("X-Forgejo-Event", "push")
+
+	api.PostHook(c)
+
+	assert.Equal(t, http.StatusBadRequest, c.Writer.Status())
+	_manager.AssertNotCalled(t, "ForgeFromRepo", mock.Anything)
+}
+
+func TestHookDoesNotCreateASecondPipelineForTheSameDelivery(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	_manager := manager_mocks.NewMockManager(t)
+	_forge := forge_mocks.NewMockForge(t)
+	_store := store_mocks.NewMockStore(t)
+	server.Config.Services.Manager = _manager
+	repo := &model.Repo{ID: 1, ForgeID: 2, ForgeRemoteID: "123", FullName: "acme/demo", IsActive: true, UserID: 5, WebhookSecret: "repo-secret"}
+	pipeline := &model.Pipeline{Event: model.EventPush, RepoID: repo.ID}
+	_store.On("GetRepoForgeID", int64(2), model.ForgeRemoteID("123")).Return(repo, nil)
+	_store.On("ForgeGet", int64(2)).Return(&model.Forge{ID: 2, Type: model.ForgeTypeGitea}, nil)
+	_manager.On("ForgeFromRepo", repo).Return(_forge, nil)
+	_forge.On("Hook", mock.Anything, mock.Anything, "repo-secret").Return(repo, pipeline, nil)
+	_store.On("DeliveryByKey", int64(2), "delivery-1").Return(&model.WebhookDelivery{ID: 9, ForgeID: 2, Delivery: "delivery-1"}, nil)
+
+	hookToken := token.New(token.HookToken)
+	hookToken.Set("repo-forge-remote-id", "123")
+	hookToken.Set("forge-id", "2")
+	signedToken, err := hookToken.Sign("repo-secret")
+	require.NoError(t, err)
+
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Set("store", _store)
+	c.Request = httptest.NewRequest(http.MethodPost, "/api/hook", nil)
+	c.Request.Header.Set("Authorization", "Bearer "+signedToken)
+	c.Request.Header.Set("X-Gitea-Event", "push")
+	c.Request.Header.Set("X-Gitea-Delivery", "delivery-1")
+
+	api.PostHook(c)
+
+	assert.Equal(t, http.StatusOK, c.Writer.Status())
+	assert.Contains(t, w.Body.String(), "delivery already accepted")
+	_store.AssertNotCalled(t, "CreatePipeline", mock.Anything)
+}

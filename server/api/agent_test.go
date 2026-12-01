@@ -72,9 +72,11 @@ func TestGetAgents(t *testing.T) {
 func TestGetAgent(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
-	t.Run("should get agent", func(t *testing.T) {
+	t.Run("should get agent without its secret", func(t *testing.T) {
+		stored := *fakeAgent
+		stored.Token = "hidden-secret"
 		mockStore := store_mocks.NewMockStore(t)
-		mockStore.On("AgentFind", int64(1)).Return(fakeAgent, nil)
+		mockStore.On("AgentFind", int64(1)).Return(&stored, nil)
 
 		w := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(w)
@@ -86,11 +88,13 @@ func TestGetAgent(t *testing.T) {
 
 		mockStore.AssertCalled(t, "AgentFind", int64(1))
 		assert.Equal(t, http.StatusOK, w.Code)
+		assert.NotContains(t, w.Body.String(), "hidden-secret")
 
 		var response model.Agent
 		err := json.Unmarshal(w.Body.Bytes(), &response)
 		assert.NoError(t, err)
-		assert.Equal(t, fakeAgent, &response)
+		assert.Equal(t, fakeAgent.Name, response.Name)
+		assert.Empty(t, response.Token)
 	})
 
 	t.Run("should return bad request for invalid agent id", func(t *testing.T) {
@@ -211,6 +215,7 @@ func TestPostAgent(t *testing.T) {
 
 		mockStore := store_mocks.NewMockStore(t)
 		mockStore.On("AgentCreate", mock.AnythingOfType("*model.Agent")).Return(nil)
+		mockStore.On("AuditCreate", mock.Anything).Return(nil)
 
 		w := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(w)
@@ -225,11 +230,20 @@ func TestPostAgent(t *testing.T) {
 		mockStore.AssertCalled(t, "AgentCreate", mock.AnythingOfType("*model.Agent"))
 		assert.Equal(t, http.StatusOK, w.Code)
 
-		var response model.Agent
+		var response struct {
+			Name       string `json:"name"`
+			Token      string `json:"token"`
+			Enrollment string `json:"enrollment"`
+			Command    string `json:"command"`
+		}
 		err := json.Unmarshal(w.Body.Bytes(), &response)
 		assert.NoError(t, err)
 		assert.Equal(t, newAgent.Name, response.Name)
-		assert.NotEmpty(t, response.Token)
+		assert.Empty(t, response.Token)
+		assert.NotEmpty(t, response.Enrollment)
+		assert.Contains(t, response.Command, "woodpecker-agent")
+		assert.Contains(t, response.Command, response.Enrollment)
+		assert.NotContains(t, response.Command, "docker.io")
 	})
 }
 
@@ -296,6 +310,7 @@ func TestPostOrgAgent(t *testing.T) {
 	t.Run("create org agent should succeed", func(t *testing.T) {
 		mockStore := store_mocks.NewMockStore(t)
 		mockStore.On("AgentCreate", mock.AnythingOfType("*model.Agent")).Return(nil)
+		mockStore.On("AuditCreate", mock.Anything).Return(nil)
 
 		w := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(w)
@@ -319,4 +334,44 @@ func TestPostOrgAgent(t *testing.T) {
 		// Ensure an agent was created
 		mockStore.AssertCalled(t, "AgentCreate", mock.AnythingOfType("*model.Agent"))
 	})
+}
+
+func TestAgentPauseDrainAndRevoke(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	agent := &model.Agent{ID: 4, Name: "runner", Token: "own-token", State: model.AgentActive}
+	mockStore := store_mocks.NewMockStore(t)
+	mockStore.On("AgentFind", int64(4)).Return(agent, nil)
+	mockStore.On("AgentUpdate", mock.Anything).Return(nil)
+	mockStore.On("AuditCreate", mock.Anything).Return(nil)
+	mockQueue := queue_mocks.NewMockQueue(t)
+	mockQueue.On("KickAgentWorkers", int64(4)).Return()
+	server.Config.Services.Scheduler = scheduler.NewScheduler(t.Context(), mockStore, mockQueue, memory.New())
+
+	call := func(handler func(*gin.Context)) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Set("store", mockStore)
+		c.Set("user", &model.User{ID: 1, Admin: true})
+		c.Params = gin.Params{{Key: "agent_id", Value: "4"}}
+		handler(c)
+		c.Writer.WriteHeaderNow()
+		assert.Equal(t, http.StatusOK, w.Code)
+		assert.NotContains(t, w.Body.String(), "own-token")
+	}
+
+	call(PostAgentPause)
+	assert.Equal(t, model.AgentPaused, agent.State)
+	assert.True(t, agent.NoSchedule)
+	assert.Equal(t, "own-token", agent.Token)
+
+	call(PostAgentDrain)
+	assert.Equal(t, model.AgentDraining, agent.State)
+	assert.Equal(t, "own-token", agent.Token)
+
+	call(PostAgentRevoke)
+	assert.Equal(t, model.AgentRevoked, agent.State)
+	assert.Empty(t, agent.Token)
+	mockQueue.AssertCalled(t, "KickAgentWorkers", int64(4))
 }

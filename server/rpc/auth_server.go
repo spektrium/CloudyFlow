@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"net"
 	"strings"
+	"time"
 
 	"github.com/rs/zerolog/log"
 	"google.golang.org/grpc/metadata"
@@ -102,7 +103,7 @@ func (s *WoodpeckerAuthServer) getAgent(agentID int64, agentToken string) (*mode
 	if agentID > 0 {
 		agent, err := s.store.AgentFind(agentID)
 		if err == nil && subtle.ConstantTimeCompare([]byte(agentToken), []byte(agent.Token)) == 1 {
-			return agent, nil
+			return s.acceptAgent(agent, agentID)
 		}
 		// a stale agent ID (e.g. agent recreated with a new token) falls back to the token lookup
 	}
@@ -117,6 +118,36 @@ func (s *WoodpeckerAuthServer) getAgent(agentID int64, agentToken string) (*mode
 	// the hash lookup only finds the row, the token itself is checked here in constant time
 	if subtle.ConstantTimeCompare([]byte(agentToken), []byte(agent.Token)) != 1 {
 		return nil, fmt.Errorf("individual agent not found by token: %w", types.ErrRecordNotExist)
+	}
+	return s.acceptAgent(agent, agentID)
+}
+
+// acceptAgent keeps an existing agent on its own token.
+// A pending enrollment is consumed once. Presenting it again without the saved
+// agent id does not create another agent.
+func (s *WoodpeckerAuthServer) acceptAgent(agent *model.Agent, agentID int64) (*model.Agent, error) {
+	if agent.State == model.AgentRevoked || agent.Token == "" {
+		return nil, fmt.Errorf("agent is revoked")
+	}
+	if agent.State == model.AgentPending {
+		if agent.EnrollmentExpires != 0 && time.Now().Unix() > agent.EnrollmentExpires {
+			return nil, fmt.Errorf("enrollment expired")
+		}
+		if agent.EnrollmentUsed {
+			return nil, fmt.Errorf("enrollment already used")
+		}
+		if agentID > 0 && agentID != agent.ID {
+			return nil, fmt.Errorf("enrollment does not match this agent")
+		}
+		agent.State = model.AgentActive
+		agent.EnrollmentUsed = true
+		if err := s.store.AgentUpdate(agent); err != nil {
+			return nil, err
+		}
+		return agent, nil
+	}
+	if agent.EnrollmentUsed && agentID <= 0 {
+		return nil, fmt.Errorf("enrollment already used")
 	}
 	return agent, nil
 }

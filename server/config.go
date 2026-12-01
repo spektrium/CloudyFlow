@@ -46,6 +46,7 @@ var Config = struct {
 		WebhookHost           string
 		Port                  string
 		PortTLS               string
+		GrpcAddr              string
 		AgentToken            string
 		StatusContext         string
 		StatusContextFormat   string

@@ -27,8 +27,12 @@
       v-model="selectedAgent"
       :is-editing-agent="isEditingAgent"
       :is-saving="isSaving"
+      :is-admin="isAdmin"
       @save="saveAgent"
       @cancel="selectedAgent = undefined"
+      @pause="changeAgent('pause')"
+      @drain="changeAgent('drain')"
+      @revoke="changeAgent('revoke')"
     />
   </Settings>
 </template>
@@ -40,6 +44,7 @@ import { useI18n } from 'vue-i18n';
 import Button from '~/components/atomic/Button.vue';
 import Settings from '~/components/layout/Settings.vue';
 import { useAsyncAction } from '~/compositions/useAsyncAction';
+import useApiClient from '~/compositions/useApiClient';
 import useNotifications from '~/compositions/useNotifications';
 import { usePagination } from '~/compositions/usePaginate';
 import type { Agent } from '~/lib/api/types';
@@ -57,6 +62,7 @@ const props = defineProps<{
   isAdmin?: boolean;
 }>();
 
+const apiClient = useApiClient();
 const notifications = useNotifications();
 const { t } = useI18n();
 
@@ -70,18 +76,34 @@ const { doSubmit: saveAgent, isLoading: isSaving } = useAsyncAction(async () => 
     throw new Error("Unexpected: Can't get agent");
   }
 
-  if (isEditingAgent.value) {
+  const editing = isEditingAgent.value;
+  if (editing) {
     await props.updateAgent(selectedAgent.value as Agent);
     selectedAgent.value = undefined;
   } else {
     selectedAgent.value = await props.createAgent(selectedAgent.value);
   }
   notifications.notify({
-    title: isEditingAgent.value ? t('admin.settings.agents.saved') : t('admin.settings.agents.created'),
+    title: editing ? t('admin.settings.agents.saved') : t('admin.settings.agents.created'),
     type: 'success',
   });
   await resetPage();
 });
+
+async function changeAgent(action: 'pause' | 'drain' | 'revoke') {
+  if (!selectedAgent.value?.id) {
+    return;
+  }
+  const id = selectedAgent.value.id;
+  const updated =
+    action === 'pause'
+      ? await apiClient.pauseAgent(id)
+      : action === 'drain'
+        ? await apiClient.drainAgent(id)
+        : await apiClient.revokeAgent(id);
+  selectedAgent.value = { ...selectedAgent.value, ...updated, command: selectedAgent.value.command, note: selectedAgent.value.note };
+  await resetPage();
+}
 
 const { doSubmit: deleteAgent, isLoading: isDeleting } = useAsyncAction(async (_agent: Agent) => {
   // eslint-disable-next-line no-alert

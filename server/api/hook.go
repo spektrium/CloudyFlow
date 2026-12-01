@@ -106,6 +106,16 @@ func PostHook(c *gin.Context) {
 		return
 	}
 
+	forgeRow, err := hookConnection(_store, repo, c.Request.Header)
+	if err != nil {
+		handleDBError(c, err)
+		return
+	}
+	if foreignDelivery(forgeRow, c.Request.Header) {
+		c.String(http.StatusBadRequest, "hook is for a different forge")
+		return
+	}
+
 	_forge, err := server.Config.Services.Manager.ForgeFromRepo(repo)
 	if err != nil {
 		log.Error().Err(err).Int64("repo-id", repo.ID).Msgf("Cannot get forge with id: %d", repo.ForgeID)
@@ -157,6 +167,15 @@ func PostHook(c *gin.Context) {
 	if repo.ForgeRemoteID != repoFromForge.ForgeRemoteID {
 		log.Warn().Msgf("ignoring hook: repo %s does not match the repo from the token", repo.FullName)
 		c.String(http.StatusBadRequest, "failure to parse token from hook")
+		return
+	}
+
+	if err = rememberDelivery(_store, forgeRow, repo, pipelineFromForge, c.Request.Header); err != nil {
+		if errors.Is(err, errDeliveryRepeat) {
+			c.String(http.StatusOK, "delivery already accepted")
+			return
+		}
+		c.String(http.StatusInternalServerError, "cannot record delivery")
 		return
 	}
 

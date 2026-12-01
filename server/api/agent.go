@@ -145,7 +145,10 @@ func PatchAgent(c *gin.Context) {
 	// waiting in a poll has to be kicked to pick up the new ones
 	filtersChanged := !maps.Equal(agent.Filters, in.Filters)
 	agent.Filters = in.Filters
-	agent.NoSchedule = in.NoSchedule
+	if !applyAgentSchedule(agent, in) {
+		c.String(http.StatusConflict, "agent is revoked")
+		return
+	}
 	if agent.NoSchedule || filtersChanged {
 		server.Config.Services.Scheduler.KickAgentWorkers(agent.ID)
 	}
@@ -178,20 +181,20 @@ func PostAgent(c *gin.Context) {
 	}
 
 	user := session.User(c)
-
-	agent := &model.Agent{
-		Name:       in.Name,
-		OwnerID:    user.ID,
-		OrgID:      model.IDNotSet,
-		NoSchedule: in.NoSchedule,
-		Token:      model.GenerateNewAgentToken(),
-		Filters:    in.Filters,
+	_store := store.FromContext(c)
+	if in.RepoID > 0 {
+		if _, err = _store.GetRepo(in.RepoID); err != nil {
+			handleDBError(c, err)
+			return
+		}
 	}
-	if err = store.FromContext(c).AgentCreate(agent); err != nil {
+	agent, secret := newPendingAgent(in.Name, user.ID, model.IDNotSet, in.RepoID, in.NoSchedule, in.Filters)
+	if err = _store.AgentCreate(agent); err != nil {
 		c.String(http.StatusInternalServerError, err.Error())
 		return
 	}
-	c.JSON(http.StatusOK, agent)
+	writeObjectAudit(_store, user.ID, "agent_create", "agent", agent.ID)
+	writeAgentSetup(c, agent, secret, in.Backend)
 }
 
 // DeleteAgent
@@ -269,21 +272,20 @@ func PostOrgAgent(c *gin.Context) {
 		return
 	}
 
-	agent := &model.Agent{
-		Name:       in.Name,
-		OwnerID:    user.ID,
-		OrgID:      orgID,
-		NoSchedule: in.NoSchedule,
-		Token:      model.GenerateNewAgentToken(),
-		Filters:    in.Filters,
+	if in.RepoID > 0 {
+		if _, err = _store.GetRepo(in.RepoID); err != nil {
+			handleDBError(c, err)
+			return
+		}
 	}
+	agent, secret := newPendingAgent(in.Name, user.ID, orgID, in.RepoID, in.NoSchedule, in.Filters)
 
 	if err = _store.AgentCreate(agent); err != nil {
 		c.String(http.StatusInternalServerError, err.Error())
 		return
 	}
-
-	c.JSON(http.StatusOK, agent)
+	writeObjectAudit(_store, user.ID, "agent_create", "agent", agent.ID)
+	writeAgentSetup(c, agent, secret, in.Backend)
 }
 
 // GetOrgAgents
@@ -354,7 +356,10 @@ func PatchOrgAgent(c *gin.Context) {
 	// waiting in a poll has to be kicked to pick up the new ones
 	filtersChanged := !maps.Equal(agent.Filters, in.Filters)
 	agent.Filters = in.Filters
-	agent.NoSchedule = in.NoSchedule
+	if !applyAgentSchedule(agent, in) {
+		c.String(http.StatusConflict, "agent is revoked")
+		return
+	}
 	if agent.NoSchedule || filtersChanged {
 		server.Config.Services.Scheduler.KickAgentWorkers(agent.ID)
 	}

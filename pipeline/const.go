@@ -34,6 +34,9 @@ const (
 	LabelOrgAgentsOnly  string = InternalLabelPrefix + "/org-agents-only"
 	LabelFilterOrg      string = "org-id"
 	LabelFilterRepo     string = "repo"
+	// LabelScopeRepo is set by the server on an agent poll when the agent
+	// is limited to one project. It is not a label from the pipeline file.
+	LabelScopeRepo string = InternalLabelPrefix + "/scope-repo"
 	LabelFilterPlatform string = "platform"
 	LabelFilterHostname string = "hostname"
 	LabelFilterBackend  string = "backend"

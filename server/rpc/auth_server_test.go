@@ -19,6 +19,7 @@ import (
 	"errors"
 	"net"
 	"testing"
+	"time"
 
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
@@ -131,6 +132,31 @@ func TestAuth(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "agent could not auth")
+	})
+
+	t.Run("enrollment is consumed once and does not create a second agent", func(t *testing.T) {
+		t.Parallel()
+
+		agent := &model.Agent{
+			ID:                7,
+			Token:             "enroll-once",
+			State:             model.AgentPending,
+			EnrollmentExpires: time.Now().Add(time.Hour).Unix(),
+		}
+		store := store_mocks.NewMockStore(t)
+		store.On("AgentFindByToken", "enroll-once").Return(agent, nil)
+		store.On("AgentUpdate", mock.Anything).Return(nil)
+
+		srv := newAuthServer(t, "master-secret", store)
+		first, err := srv.Auth(t.Context(), &proto.AuthRequest{AgentId: -1, AgentToken: "enroll-once"})
+		require.NoError(t, err)
+		assert.EqualValues(t, 7, first.AgentId)
+		assert.Equal(t, model.AgentActive, agent.State)
+		assert.True(t, agent.EnrollmentUsed)
+
+		_, err = srv.Auth(t.Context(), &proto.AuthRequest{AgentId: -1, AgentToken: "enroll-once"})
+		require.Error(t, err)
+		store.AssertNotCalled(t, "AgentCreate", mock.Anything)
 	})
 }
 

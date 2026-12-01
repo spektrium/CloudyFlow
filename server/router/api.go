@@ -253,6 +253,9 @@ func apiRoutes(e *gin.RouterGroup) {
 			agentBase.GET("/:agent_id", api.GetAgent)
 			agentBase.GET("/:agent_id/tasks", api.GetAgentTasks)
 			agentBase.PATCH("/:agent_id", api.PatchAgent)
+			agentBase.POST("/:agent_id/pause", api.PostAgentPause)
+			agentBase.POST("/:agent_id/drain", api.PostAgentDrain)
+			agentBase.POST("/:agent_id/revoke", api.PostAgentRevoke)
 			agentBase.DELETE("/:agent_id", api.DeleteAgent)
 		}
 
@@ -263,6 +266,8 @@ func apiRoutes(e *gin.RouterGroup) {
 			forgeBase.Use(session.MustAdmin())
 			forgeBase.POST("", api.PostForge)
 			forgeBase.PATCH("/:forge_id", api.PatchForge)
+			forgeBase.POST("/:forge_id/test", api.PostForgeTest)
+			forgeBase.GET("/:forge_id/deliveries", api.GetForgeDeliveries)
 			forgeBase.DELETE("/:forge_id", api.DeleteForge)
 		}
 

@@ -43,6 +43,14 @@ type Forge struct {
 	OAuthHost         string         `json:"oauth_host,omitempty"         xorm:"VARCHAR(250) 'oauth_host'"` // public url for oauth if different from url
 	Orgs              []string       `json:"orgs,omitempty"               xorm:"json 'orgs'"`               // members of those orgs may log in using this forge, in addition to the globally allowed ones
 	AdditionalOptions map[string]any `json:"additional_options,omitempty" xorm:"json"`
+	// Access is the method this connection already supports. Gitea and Forgejo use oauth.
+	Access string `json:"access,omitempty" xorm:"VARCHAR(32) 'access'"`
+	// Status is the last connection test: empty, ok, or error.
+	Status string `json:"status,omitempty" xorm:"VARCHAR(32) 'status'"`
+	// LastError is the last test failure. It must not contain a secret.
+	LastError string `json:"last_error,omitempty" xorm:"TEXT 'last_error'"`
+	// Capabilities is computed for the response. It is not a column.
+	Capabilities []string `json:"capabilities,omitempty" xorm:"-"`
 } //	@name	Forge
 
 // TableName returns the database table name for xorm.
@@ -53,13 +61,46 @@ func (Forge) TableName() string {
 // PublicCopy returns a copy of the forge without sensitive information and technical details.
 func (f *Forge) PublicCopy() *Forge {
 	forge := &Forge{
-		ID:   f.ID,
-		Type: f.Type,
-		Name: f.Name,
-		URL:  f.URL,
+		ID:           f.ID,
+		Type:         f.Type,
+		Name:         f.Name,
+		URL:          f.URL,
+		Access:       f.ListedAccess(),
+		Status:       f.Status,
+		Capabilities: ForgeCapabilities(f.Type),
 	}
 
 	return forge
+}
+
+// ListedAccess is the access method a response may show. Gitea and Forgejo
+// already sign in with OAuth, so an empty column still means oauth.
+func (f *Forge) ListedAccess() string {
+	if f.Access != "" {
+		return f.Access
+	}
+	return ForgeAccess(f.Type)
+}
+
+// ForgeAccess is the access method this package can offer for a type.
+func ForgeAccess(t ForgeType) string {
+	switch t {
+	case ForgeTypeGitea, ForgeTypeForgejo:
+		return "oauth"
+	default:
+		return ""
+	}
+}
+
+// ForgeCapabilities lists what this package actually wires for a type.
+// GitHub, GitLab, Bitbucket and addon stay available as they already were.
+func ForgeCapabilities(t ForgeType) []string {
+	switch t {
+	case ForgeTypeGitea, ForgeTypeForgejo:
+		return []string{"oauth", "webhook"}
+	default:
+		return nil
+	}
 }
 
 // ForgeWithOAuthClientSecret allows to update the client secret.

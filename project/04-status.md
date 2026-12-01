@@ -228,13 +228,45 @@ CGO_ENABLED=0 go test -tags external_web -count=1 -run "^$" ./cmd/server/
 
 Команды прошли. Отдельная техническая учётная запись со scope в этот срез не входила.
 
+### F2. Несколько подключений forge
+
+Статус: Tested на sqlite. MySQL и Postgres не проверялись. Живой Gitea или Forgejo не поднимался. Страницу подключений в браузере не открывали.
+
+Один инстанс хранит несколько записей forge. Репозитории с одним именем на разных подключениях остаются двумя строками: ключ по-прежнему `(forge_id, forge_remote_id)`. Для Gitea и Forgejo способ доступа — уже существующий oauth. Секрет клиента в ответ списка не входит. Проверка TLS включена, пока администратор сам не поставит `skip_verify`. `POST /api/forges/{id}/test` ходит на `/api/v1/version` этого адреса и не отправляет секрет. Повтор доставки с тем же `X-Gitea-Delivery` или `X-Forgejo-Delivery` не создаёт второй pipeline. История доставки не хранит секрет и заголовок подписи. Событие чужого forge не принимается за событие этого подключения.
+
+Перед миграцией `037` `add-forge-connections` скопируйте файл sqlite или снимите dump. Откат — вернуть эту копию. Миграция добавляет колонки статуса и таблицу `webhook_deliveries`. Секреты forge она не переписывает.
+
+Импорт репозитория по-прежнему идёт от имени пользователя этого forge и записывает его `forge_id`. Отдельного импорта без токена пользователя нет.
+
+### F3. Регистрация агента
+
+Статус: Tested на sqlite для миграции и без базы для auth, фильтра и HTTP. MySQL и Postgres не проверялись. Живой агент не подключался. Страницу агентов в браузере не открывали.
+
+Создание агента возвращает одноразовый enrollment и команду `woodpecker-agent` с реальными флагами `WOODPECKER_SERVER`, `WOODPECKER_AGENT_SECRET` и, если выбран, `WOODPECKER_BACKEND`. Опубликованного образа нет: текст указывает на `docker/Dockerfile.agent.multiarch`. Обычный GET агента секрет не возвращает. Повторное предъявление того же enrollment с новым id не создаёт второго агента. После первого входа агент продолжает пользоваться собственным токеном.
+
+Pause и drain ставят `no_schedule` и снимают агента с ожидания новой задачи. Уже взятую задачу они не отменяют. Revoke очищает токен и отклоняет следующий heartbeat. Агент без scope берёт задачи как раньше. Агент с `repo_id` не берёт задачу другого проекта. Отдельной причины ожидания, которой нет в очереди, API не добавляет: очередь по-прежнему отдаёт `waiting_on_deps`.
+
+Перед миграцией `038` `add-runner-enrollment` скопируйте файл sqlite или снимите dump. Откат — вернуть эту копию. Миграция добавляет колонки агента и не переписывает существующие токены.
+
+Прогон в контейнере `golang:1.27` 2026-12-01:
+
+```text
+CGO_ENABLED=0 go test -count=1 ./server/model/ ./server/forge/ ./server/scheduler/ ./server/rpc/ -run "TestAgent_|TestProbe|TestVersion|TestProject|TestAuth|TestGetAgent"
+CGO_ENABLED=1 go test -tags "test sqlite" -count=1 ./server/api/ -run "TestPostAgent|TestPostOrgAgent|TestPostForge|TestPatchForge|TestHook|TestRunner|TestGetAgent|TestAgentPause"
+CGO_ENABLED=1 go test -tags sqlite -count=1 ./server/store/datastore/ -run TestTwoForges
+CGO_ENABLED=1 go test -tags sqlite -count=1 ./server/store/datastore/migration/ -run "TestAddForge|TestAddRunner"
+CGO_ENABLED=0 go test -tags external_web -count=1 -run "^$" ./cmd/server/
+```
+
+Команды прошли. `vue-tsc --noEmit -p tsconfig.json` из каталога `web` тоже прошёл.
+
 ### Документы
 
 Эта папка `project/` — источник правды. В ней требования, план пакетов, нарезка сегментов, API и миграции с 034, разбор пяти эталонных снимков в `project/screenshots/`, ограничения и двадцать сценариев приёмки. Короткие файлы в корне и `docs/architecture/` указывают сюда. Пример ожидания — `project/examples/approval.yaml`. Ключ `artifacts` парсер ещё не принимает.
 
 ## Не сделано
 
-Локальный вход без Git есть. Дальше по фундаменту — несколько подключений forge, пакет F2. Мастер регистрации агента ещё не начат. Кнопка play и skip для ожидающего сегмента есть на странице пайплайна. Записи audit копятся, экрана ещё нет.
+Локальный вход, несколько подключений forge и регистрация агента есть. Дальше по фундаменту — общие токены, оболочка и темы, пакет F4. Кнопка play и skip для ожидающего сегмента есть на странице пайплайна. Записи audit копятся, экрана ещё нет.
 
 Всё, что в [03-capability-matrix.md](03-capability-matrix.md) помечено «Нет». В интерфейсе сознательно отсутствуют:
 

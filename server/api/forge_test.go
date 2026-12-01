@@ -70,6 +70,7 @@ func TestPostForge(t *testing.T) {
 		_store.On("ForgeCreate", mock.Anything).Run(func(args mock.Arguments) {
 			created, _ = args.Get(0).(*model.Forge)
 		}).Return(nil)
+		_store.On("AuditCreate", mock.Anything).Return(nil)
 
 		PostForge(c)
 
@@ -90,6 +91,7 @@ func TestPostForge(t *testing.T) {
 		_store.On("ForgeCreate", mock.Anything).Run(func(args mock.Arguments) {
 			created, _ = args.Get(0).(*model.Forge)
 		}).Return(nil)
+		_store.On("AuditCreate", mock.Anything).Return(nil)
 
 		PostForge(c)
 

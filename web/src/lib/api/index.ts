@@ -5,6 +5,7 @@ import type {
   Cron,
   ExtensionSettings,
   Forge,
+  ForgeDelivery,
   Org,
   OrgPermissions,
   Pipeline,
@@ -407,6 +408,18 @@ export default class WoodpeckerClient extends ApiClient {
     return this._delete(`/api/agents/${agent.id}`);
   }
 
+  async pauseAgent(agentId: number): Promise<Agent> {
+    return this._post(`/api/agents/${agentId}/pause`) as Promise<Agent>;
+  }
+
+  async drainAgent(agentId: number): Promise<Agent> {
+    return this._post(`/api/agents/${agentId}/drain`) as Promise<Agent>;
+  }
+
+  async revokeAgent(agentId: number): Promise<Agent> {
+    return this._post(`/api/agents/${agentId}/revoke`) as Promise<Agent>;
+  }
+
   async getOrgAgents(orgId: number, opts?: PaginationOptions): Promise<Agent[] | null> {
     const query = encodeQueryString(opts);
     return this._get(`/api/orgs/${orgId}/agents?${query}`) as Promise<Agent[] | null>;
@@ -431,6 +444,14 @@ export default class WoodpeckerClient extends ApiClient {
 
   async getForge(forgeId: Forge['id']): Promise<Forge> {
     return this._get(`/api/forges/${forgeId}`) as Promise<Forge>;
+  }
+
+  async testForge(forgeId: number): Promise<Forge> {
+    return this._post(`/api/forges/${forgeId}/test`) as Promise<Forge>;
+  }
+
+  async getForgeDeliveries(forgeId: number): Promise<ForgeDelivery[]> {
+    return this._get(`/api/forges/${forgeId}/deliveries`) as Promise<ForgeDelivery[]>;
   }
 
   async createForge(forge: Partial<Forge>): Promise<Forge> {

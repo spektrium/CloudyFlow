@@ -123,7 +123,21 @@
       </InputField>
     </Panel>
 
+    <p v-if="forge.access" class="text-wp-text-alt-100 mb-2 text-sm">
+      {{ $t('forge_access') }}: {{ forge.access }}
+    </p>
+    <p v-if="forge.status" class="mb-2 text-sm">{{ $t('forge_status') }}: {{ forge.status }}</p>
+    <Warning v-if="forge.last_error" :text="forge.last_error" />
+
     <div class="flex gap-2">
+      <Button
+        v-if="!isNew && (forge.type === 'gitea' || forge.type === 'forgejo')"
+        type="button"
+        color="gray"
+        :text="$t('forge_test')"
+        :is-loading="isTesting"
+        @click="testConnection"
+      />
       <Button :text="$t('cancel')" :to="{ name: 'admin-settings-forges' }" />
 
       <Button :is-loading="isSaving" type="submit" color="green" :text="isNew ? $t('add') : $t('save')" />
@@ -132,7 +146,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, useTemplateRef } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import Button from '~/components/atomic/Button.vue';
@@ -143,6 +157,7 @@ import ListEditor from '~/components/form/ListEditor.vue';
 import SelectField from '~/components/form/SelectField.vue';
 import TextField from '~/components/form/TextField.vue';
 import Panel from '~/components/layout/Panel.vue';
+import useApiClient from '~/compositions/useApiClient';
 import useConfig from '~/compositions/useConfig';
 import type { Forge, ForgeType } from '~/lib/api/types';
 
@@ -156,8 +171,22 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const apiClient = useApiClient();
+const isTesting = ref(false);
 
 const config = useConfig();
+
+async function testConnection() {
+  if (!forge.value.id) {
+    return;
+  }
+  isTesting.value = true;
+  try {
+    forge.value = await apiClient.testForge(forge.value.id);
+  } finally {
+    isTesting.value = false;
+  }
+}
 
 const forge = defineModel<Partial<Forge>>('forge', {
   required: true,
@@ -165,10 +194,10 @@ const forge = defineModel<Partial<Forge>>('forge', {
 
 // Define forge type options
 const forgeTypeOptions = [
-  { value: 'github', text: t('github') },
-  { value: 'gitlab', text: t('gitlab') },
   { value: 'gitea', text: t('gitea') },
   { value: 'forgejo', text: t('forgejo') },
+  { value: 'github', text: t('github') },
+  { value: 'gitlab', text: t('gitlab') },
   { value: 'bitbucket', text: t('bitbucket') },
   { value: 'bitbucket-dc', text: t('bitbucket_dc') },
   { value: 'addon', text: t('addon') },
@@ -197,7 +226,7 @@ if (!forge.value.type) {
 
 // Initialize forge type to have a default value
 if (!forge.value.type) {
-  forge.value.type = 'github';
+  forge.value.type = 'gitea';
 }
 
 interface GitHubAdditionOptions {

@@ -15,6 +15,14 @@
       />
     </InputField>
 
+    <InputField v-if="!isEditingAgent" v-slot="{ id }" :label="$t('admin.settings.agents.repo_scope')">
+      <TextField :id="id" :model-value="agent.repo_id ? String(agent.repo_id) : ''" @update:model-value="setRepo" />
+    </InputField>
+
+    <InputField v-if="!isEditingAgent" v-slot="{ id }" :label="$t('admin.settings.agents.backend.backend')">
+      <SelectField :id="id" :model-value="agent.backend || ''" :options="backendOptions" @update:model-value="updateAgent({ backend: String($event) })" />
+    </InputField>
+
     <InputField :label="$t('admin.settings.agents.no_schedule.name')">
       <Checkbox
         :model-value="agent.no_schedule || false"
@@ -23,9 +31,16 @@
       />
     </InputField>
 
+    <template v-if="agent.command">
+      <InputField v-slot="{ id }" :label="$t('admin.settings.agents.command')">
+        <TextField :id="id" :model-value="agent.command" disabled />
+      </InputField>
+      <p class="text-wp-text-alt-100 mb-4 text-sm">{{ agent.note }}</p>
+    </template>
+
     <template v-if="isEditingAgent">
-      <InputField v-slot="{ id }" :label="$t('admin.settings.agents.token')">
-        <TextField :id="id" v-model="agent.token" :placeholder="$t('admin.settings.agents.token')" disabled />
+      <InputField v-if="agent.state" v-slot="{ id }" :label="$t('admin.settings.agents.state')">
+        <TextField :id="id" :model-value="agent.state" disabled />
       </InputField>
 
       <InputField v-slot="{ id }" :label="$t('admin.settings.agents.id')">
@@ -73,6 +88,12 @@
       </InputField>
     </template>
 
+    <div v-if="isEditingAgent && isAdmin" class="mb-4 flex gap-2">
+      <Button type="button" color="gray" :text="$t('admin.settings.agents.pause')" @click="$emit('pause')" />
+      <Button type="button" color="gray" :text="$t('admin.settings.agents.drain')" @click="$emit('drain')" />
+      <Button type="button" color="red" :text="$t('admin.settings.agents.revoke')" @click="$emit('revoke')" />
+    </div>
+
     <div class="flex gap-2">
       <Button type="button" color="gray" :text="$t('cancel')" @click="$emit('cancel')" />
       <Button
@@ -92,6 +113,7 @@ import Button from '~/components/atomic/Button.vue';
 import Checkbox from '~/components/form/Checkbox.vue';
 import InputField from '~/components/form/InputField.vue';
 import KeyValueEditor from '~/components/form/KeyValueEditor.vue';
+import SelectField from '~/components/form/SelectField.vue';
 import TextField from '~/components/form/TextField.vue';
 import { useDate } from '~/compositions/useDate';
 import type { Agent } from '~/lib/api/types';
@@ -100,13 +122,24 @@ const props = defineProps<{
   modelValue: Partial<Agent>;
   isEditingAgent: boolean;
   isSaving: boolean;
+  isAdmin?: boolean;
 }>();
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: Partial<Agent>): void;
   (e: 'save'): void;
   (e: 'cancel'): void;
+  (e: 'pause'): void;
+  (e: 'drain'): void;
+  (e: 'revoke'): void;
 }>();
+
+const backendOptions = [
+  { value: '', text: 'auto-detect' },
+  { value: 'docker', text: 'docker' },
+  { value: 'local', text: 'local' },
+  { value: 'kubernetes', text: 'kubernetes' },
+];
 
 const date = useDate();
 
@@ -133,6 +166,11 @@ const backendDocsUrl = computed(() => {
 
 function updateAgent(newValues: Partial<Agent>) {
   emit('update:modelValue', { ...agent.value, ...newValues });
+}
+
+function setRepo(value: string) {
+  const parsed = Number(value);
+  updateAgent({ repo_id: Number.isFinite(parsed) && parsed > 0 ? parsed : undefined });
 }
 
 function formatCustomLabels(labels: Record<string, string>): string {

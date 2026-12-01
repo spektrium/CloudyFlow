@@ -439,6 +439,12 @@
           "placeholder": "Stop agent from taking new tasks"
         },
         "token": "Token",
+        "command": "Agent command",
+        "state": "State",
+        "repo_scope": "Project",
+        "pause": "Pause",
+        "drain": "Drain",
+        "revoke": "Revoke",
         "platform": {
           "platform": "Platform",
           "badge": "platform"
@@ -690,6 +696,10 @@
   "no_search_results": "No results found",
   "forges": "Forges",
   "forges_desc": "Configure forges hosting repositories Woodpecker should run for.",
+  "forge_access": "Access",
+  "forge_status": "Connection",
+  "forge_test": "Test connection",
+  "forge_deliveries": "Webhook deliveries",
   "add_forge": "Add forge",
   "show_forges": "Show forges",
   "github": "GitHub",
